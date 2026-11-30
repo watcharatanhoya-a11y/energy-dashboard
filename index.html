@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOLT Energy Monitor — Rev.3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Thai', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Noto Sans Thai', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#0B1423',
+              900: '#111C2E',
+              800: '#16243B',
+              700: '#1E2E4A',
+            },
+            plant: {
+              ay1: '#22D3EE',
+              rx2: '#A78BFA',
+              rx3: '#FB7185',
+            },
+            energy: {
+              emerald: '#34D399',
+              amber: '#FBBF24',
+              slate: '#94A3B8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Flush top edge & overflow-x: clip so CSS position: sticky works reliably */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0B1423;
+      color: #E8EEF5;
+      font-family: 'Inter', 'Noto Sans Thai', sans-serif;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky right-side AI Insights panel pinned below the sticky top control bar */
+    @media (min-width: 1024px) {
+      .ai-sticky-panel {
+        position: -webkit-sticky;
+        position: sticky;
+        top: 84px;
+        align-self: start;
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+      }
+    }
+
+    /* Subtle dark scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B1423;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E2E4A;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2D436B;
+    }
+
+    /* Smooth collapsible drawer transition */
+    .drawer-content {
+      transition: max-height 0.28s ease, opacity 0.22s ease;
+    }
+
+    /* Floating Date Badge anchored to active cursor/pin across every chart row */
+    .floating-date-badge {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: left 0.04s linear;
+    }
+
+    /* Chart SVG cursor & touch handling */
+    .sync-chart-svg {
+      display: block;
+      width: 100%;
+      height: 98px;
+      cursor: crosshair;
+      touch-action: pan-y;
+      user-select: none;
+    }
+  </style>
+<style>/* Presentation only: reference navy palette and compact evidence cards. */
+html,body{background:#0b1423;color:#e8eef5}
+#exec-summary-card,#ai-insights-panel{background:#121e30;border-color:#24364e;box-shadow:none}
+#exec-summary-card{padding:14px 20px}
+#exec-strip-summary{flex:1;gap:8px 20px}
+.energy-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:100%}
+.period-chip{color:#34d399;background:#10302c;border:1px solid #24705a;border-radius:5px;padding:5px 10px;font-size:11px;font-weight:800}
+.kpi-caption{color:#94a3b8;font-size:12px}.kpi-value{font-size:28px;font-weight:800;letter-spacing:-.7px;color:#fff;font-variant-numeric:tabular-nums}
+.kpi-inline{font-size:12px;font-weight:700;color:#e8eef5}.change-chip{font-size:11px;font-weight:700;border:1px solid #334155;border-radius:4px;padding:3px 8px;background:#0b1423;color:#94a3b8}
+.change-chip.good{color:#34d399;border-color:#246251}.change-chip.watch{color:#fbbf24;border-color:#6c541b}
+.summary-cost-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;width:100%;padding-top:3px}
+.summary-cost-line .kpi-value{font-size:26px}.plant-chip{padding:4px 8px;border:1px solid #24364e;background:#0b1423;border-radius:5px;font-size:11px;font-weight:700}.plant-dot{width:8px;height:8px;display:inline-block;border-radius:50%;margin-right:6px}
+#tou-demand-drawer table{font-size:11px;font-variant-numeric:tabular-nums}
+#tou-demand-drawer td{text-align:right;padding:8px 6px;white-space:nowrap;font-weight:600}#tou-demand-drawer td:first-child{text-align:left}#tou-demand-drawer th{font-size:11px;color:#8ca6c2}
+#tou-demand-drawer>div>div.grid>div{background:#0b1423;border-color:#24364e;box-shadow:none}
+#exec-cost-bridge{padding:12px;border:1px solid #24364e;border-radius:7px;background:#121e30;color:#94a3b8;line-height:1.8}
+#ai-insights-panel>div:nth-child(2){background:#0b1423;border-color:#24364e}
+#snap-metrics-list{font-family:'JetBrains Mono','Noto Sans Thai',monospace;font-size:12px;line-height:1.8}
+.evidence-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.evidence-row strong{font-weight:700}.evidence-value{color:#e8eef5;font-weight:700;white-space:nowrap}.evidence-delta{font-weight:700;margin-left:7px}.evidence-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-top:1px solid #24364e;padding-top:7px;margin-top:7px;color:#94a3b8;font-size:11px}
+#txt-ai-mode-badge[data-locked=true]{background:#30270c;color:#fbbf24;border-color:#9b7418}
+#ai-findings-list{font-size:12px;line-height:1.7;color:#94a3b8}
+#live-status:empty{display:none}
+@media(max-width:700px){#exec-summary-card{padding:12px}.kpi-value{font-size:23px}.summary-cost-line .kpi-value{font-size:23px}.energy-summary{gap:6px 9px}}
+</style><style>[hidden]{display:none!important}input[type=date]{color-scheme:dark}</style></head>
+<body class="bg-navy-950 text-[#E8EEF5] min-h-screen">
+  <!-- Main Dashboard Container -->
+  <div id="app-root" class="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 pb-4 space-y-2.5">
+
+    <!-- 1. Pinned Top Global Control Bar -->
+    <header class="sticky top-0 z-40 pt-2 pb-2 bg-[#0B1423]/95 backdrop-blur border-b border-[#1E2E4A]">
+      <div class="bg-navy-900/95 border border-navy-700 rounded-xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg shadow-black/30">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-[#102836] border border-plant-ay1/40 flex items-center justify-center font-mono font-extrabold text-xs tracking-wider text-plant-ay1 shrink-0">
+            HOLT
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 id="txt-app-title" class="text-sm sm:text-base font-extrabold text-white tracking-tight">HOLT Energy Monitor</h1>
+              <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-navy-800 text-plant-ay1 border border-plant-ay1/30">Rev.3</span>
+            </div>
+            <p id="txt-app-subtitle" class="text-[11px] text-energy-slate truncate">Asia/Bangkok Timezone • เฝ้าระวังและวิเคราะห์ข้าม 3 โรงงาน</p>
+          </div>
+        </div>
+
+        <!-- Global Filter & Time Controls -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <!-- Plant Scope Selector -->
+          <div class="flex items-center gap-1 bg-navy-950 border border-navy-700 rounded-lg p-1 text-xs">
+            <span id="txt-scope-label" class="hidden xl:inline px-1.5 text-[11px] text-energy-slate">ขอบเขต:</span>
+            <button type="button" data-scope="ALL" class="scope-btn px-2.5 py-1 rounded-md font-semibold transition">รวม 3 โรงงาน</button>
+            <button type="button" data-scope="AY1" class="scope-btn px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition">
+              <span class="w-2 h-2 rounded-full bg-plant-ay1"></span>AY1
+            </button>
+            <button type="button" data-scope="RX2" class="scope-btn px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition">
+              <span class="w-2 h-2 rounded-full bg-plant-rx2"></span>RX2
+            </button>
+            <button type="button" data-scope="RX3" class="scope-btn px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition">
+              <span class="w-2 h-2 rounded-full bg-plant-rx3"></span>RX3
+            </button>
+          </div>
+
+          <!-- Granularity Selector -->
+          <div class="flex items-center gap-1 bg-navy-950 border border-navy-700 rounded-lg p-1 text-xs">
+            <button type="button" data-granularity="Day" class="gran-btn px-2 py-1 rounded-md font-semibold transition">รายวัน</button>
+            <button type="button" data-granularity="7 Days" class="gran-btn px-2 py-1 rounded-md font-semibold transition">7 วัน</button>
+            <button type="button" data-granularity="Month" class="gran-btn px-2 py-1 rounded-md font-semibold transition">รายเดือน</button>
+            <button type="button" data-granularity="Year" class="gran-btn px-2 py-1 rounded-md font-semibold transition">รายปี</button>
+          </div>
+
+          <!-- Calendar / Period Navigator -->
+          <div class="flex items-center gap-1 bg-navy-950 border border-navy-700 rounded-lg px-2 py-1 text-xs">
+            <button type="button" id="btn-prev-period" class="px-1.5 py-0.5 text-energy-slate hover:text-white rounded transition" aria-label="Previous period">&lsaquo;</button>
+            <input type="date" id="live-date" aria-label="Selected date" class="bg-navy-900 text-xs rounded"><span id="txt-period-label" class="font-mono font-bold text-white px-1">Calendar 2026</span>
+            <button type="button" id="btn-next-period" class="px-1.5 py-0.5 text-energy-slate hover:text-white rounded transition" aria-label="Next period">&rsaquo;</button>
+            <button type="button" id="btn-latest-period" class="ml-1 px-2 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-plant-ay1 font-semibold transition">ปีนี้</button>
+          </div>
+
+          <!-- Calendar / Fiscal Year Toggle -->
+          <div class="hidden sm:flex items-center gap-1 bg-navy-950 border border-navy-700 rounded-lg p-1 text-xs">
+            <button type="button" data-cal="CAL" class="cal-btn px-2 py-1 rounded-md font-semibold transition">ม.ค.–ธ.ค.</button>
+            <button type="button" data-cal="FY" class="cal-btn px-2 py-1 rounded-md font-semibold transition">ปีงบ เม.ย.–มี.ค.</button>
+          </div>
+
+          <!-- Updated Status Badge -->
+          <div class="flex items-center gap-1.5 bg-navy-950 border border-navy-700 rounded-lg px-2.5 py-1.5 text-xs">
+            <span class="w-2 h-2 rounded-full bg-energy-amber shrink-0"></span>
+            <span id="txt-updated-badge" class="font-mono text-[#E8EEF5]">กำลังโหลดข้อมูล…</span>
+          </div>
+
+          <!-- Unlock Date Pill (Shown when locked) -->
+          <button type="button" id="btn-unlock-date" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-energy-amber/15 text-energy-amber border border-energy-amber/50 hover:bg-energy-amber/25 transition">
+            <span id="txt-unlock-prefix">ล็อกจุด:</span>
+            <span id="txt-locked-badge" class="font-mono underline"></span>
+            <span class="text-[11px]">&times;</span>
+          </button>
+
+          <!-- Language Switcher (TH / EN) -->
+          <div class="flex items-center bg-navy-950 border border-navy-700 rounded-lg p-0.5 text-xs font-mono font-bold">
+            <button type="button" data-lang="th" class="lang-btn px-2 py-1 rounded-md transition">TH</button>
+            <button type="button" data-lang="en" class="lang-btn px-2 py-1 rounded-md transition">EN</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Enlarged Responsive Executive Summary Strip & Collapsible TOU/Demand Drawer -->
+    <p id="live-status" role="status" class="text-xs text-energy-amber">กำลังโหลดข้อมูล…</p><section id="exec-summary-card" class="bg-navy-900 border border-navy-700 rounded-xl px-3.5 sm:px-5 py-3 sm:py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Enlarged KPI Summary Strip -->
+        <div id="exec-strip-summary" class="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0"></div>
+
+        <!-- Drawer Actions: Period Toggle (Nov MTD vs Oct Closed) + Collapsible TOU/Demand Button -->
+        <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+          <button type="button" id="btn-toggle-period-mode" class="px-3 py-2 rounded-lg text-xs font-mono font-semibold bg-navy-950 hover:bg-navy-800 text-energy-slate hover:text-white border border-navy-700 transition">
+            NOV MTD / OCT CLOSED
+          </button>
+          <button type="button" id="btn-toggle-drawer" class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-navy-800 hover:bg-navy-700 text-white border border-navy-700 transition">
+            <span id="txt-drawer-btn">ดูรายละเอียด TOU &amp; Demand</span>
+            <svg id="drawer-chevron" class="w-4 h-4 text-energy-slate transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible 3-Column TOU & Demand Breakdown Drawer -->
+      <div id="tou-demand-drawer" class="drawer-content overflow-hidden max-h-0 opacity-0">
+        <div class="pt-3.5 mt-3.5 border-t border-navy-700 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded font-mono font-bold bg-navy-800 text-plant-ay1 border border-plant-ay1/30">MONTHLY CONTEXT</span>
+              <span id="txt-drawer-context" class="text-[#E8EEF5] font-medium">ข้อมูลสะสมถึง 25 พ.ย. + คาดการณ์สิ้นเดือน เทียบใบแจ้งหนี้จริง ต.ค. 2026</span>
+            </div>
+            <span id="txt-drawer-note" class="text-energy-slate">* ค่าไฟสุทธิรวม Ft • วันคงเหลือคำนวณตามปฏิทินวันทำงาน / วันหยุด / TOU</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+            <!-- Column 1: Plant Contribution & Billed Peak Demand (kW) -->
+            <div class="bg-navy-950 border border-navy-700 rounded-xl p-3.5">
+              <h2 id="txt-col1-title" class="text-xs sm:text-sm font-bold text-white mb-2.5">Plant Contribution &amp; Billed Peak Demand (kW)</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs font-mono border-collapse">
+                  <thead>
+                    <tr class="text-energy-slate border-b border-navy-700">
+                      <th id="th-plant" class="py-1.5 pr-2 text-left font-sans font-semibold">Plant</th>
+                      <th id="th-actual" class="py-1.5 px-2 text-right font-semibold">Actual</th>
+                      <th id="th-forecast" class="py-1.5 px-2 text-right font-semibold">Forecast</th>
+                      <th id="th-peak" class="py-1.5 px-2 text-right font-semibold">Peak kW</th>
+                      <th id="th-vsoct" class="py-1.5 pl-2 text-right font-semibold">vs. Oct</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exec-plant-tbody" class="divide-y divide-navy-700/60"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Column 2: TOU Period Comparison -->
+            <div class="bg-navy-950 border border-navy-700 rounded-xl p-3.5">
+              <h2 id="txt-col2-title" class="text-xs sm:text-sm font-bold text-white mb-2.5">TOU Period Comparison (Oct Closed vs. Nov Forecast)</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs font-mono border-collapse">
+                  <thead>
+                    <tr class="text-energy-slate border-b border-navy-700">
+                      <th id="th-tou-period" class="py-1.5 pr-2 text-left font-sans font-semibold">TOU Period</th>
+                      <th id="th-oct-act" class="py-1.5 px-2 text-right font-semibold">Oct Actual</th>
+                      <th id="th-nov-fc" class="py-1.5 px-2 text-right font-semibold">Nov Fcst</th>
+                      <th id="th-fc-cost" class="py-1.5 pl-2 text-right font-semibold">Fcst Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exec-tou-tbody" class="divide-y divide-navy-700/60"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Column 3: Non-Overlapping Cost Variance Attribution -->
+            <div class="bg-navy-950 border border-navy-700 rounded-xl p-3.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <h2 id="txt-col3-title" class="text-xs sm:text-sm font-bold text-white">Cost Variance Attribution</h2>
+                  <span class="font-mono text-xs sm:text-sm font-bold text-white">—</span>
+                </div>
+                <div id="exec-cost-bridge" class="space-y-2 text-xs font-mono"></div>
+              </div>
+              <p id="txt-bridge-note" class="text-[11px] text-energy-slate mt-2.5">
+                แยกผลกระทบแบบไม่ซ้ำซ้อนระหว่าง Volume, TOU Mix Shift และ Peak Demand
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Main Two-Column Workspace: Left Synchronized Charts (8 cols) + Right Sticky AI Insights Panel (4 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+      <!-- Left Column: 6 Synchronized Timeline Rows -->
+      <main id="charts-column" class="lg:col-span-8 space-y-2.5 min-w-0">
+
+        <!-- Shared Timeline Header & Mode Controls -->
+        <div class="bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="txt-sync-title" class="text-xs sm:text-sm font-bold text-white">Synchronized Multi-Row Timeline</span>
+              <span id="txt-active-range-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-navy-800 text-plant-ay1 border border-navy-700"></span>
+              <span id="txt-header-mode-pill" class="px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40">FREE HOVER</span>
+              <button type="button" id="btn-header-unlock" class="hidden px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-energy-amber text-navy-950 hover:bg-amber-300 transition">Unlock</button>
+              <span id="txt-interaction-hint" class="text-[11px] text-energy-slate">เลื่อนเมาส์ดูอิสระ • คลิกจุดเพื่อล็อกหยุดดูค่า</span>
+            </div>
+
+            <!-- Series Overlay Checkboxes -->
+            <div class="flex items-center gap-3 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#E8EEF5]">
+                <input id="chk-baseline" type="checkbox" checked class="rounded border-navy-700 bg-navy-950 text-plant-ay1 focus:ring-0" />
+                <span id="txt-chk-baseline">Baseline</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#E8EEF5]">
+                <input id="chk-total-load" type="checkbox" checked class="rounded border-navy-700 bg-navy-950 text-plant-ay1 focus:ring-0" />
+                <span id="txt-chk-total-load">AY1 Total Site Load</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Compact X-Axis Tick Strip Aligned with Chart Plot Area (116px left offset) -->
+          <div class="mt-2 flex items-center">
+            <div class="w-[116px] shrink-0 text-[10px] font-mono text-energy-slate pr-2 truncate" id="txt-axis-col-label">แกน / โรงงาน</div>
+            <div id="shared-xaxis-ticks" class="flex-1 flex justify-between px-4 sm:px-6 text-[10.5px] font-mono text-energy-slate select-none"></div>
+          </div>
+        </div>
+
+        <!-- Container for All 6 Synchronized Chart Rows -->
+        <div id="chart-rows-container" class="space-y-2.5"></div>
+      </main>
+
+      <!-- Right Column: Sticky Two-Way AI Insights & Evidence Panel -->
+      <aside id="ai-insights-panel" class="lg:col-span-4 lg:sticky lg:top-[84px] lg:self-start lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto ai-sticky-panel bg-navy-900 border border-navy-700 rounded-xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-navy-700">
+          <div>
+            <h2 id="txt-ai-title" class="text-sm font-bold text-white">AI Insights &amp; Evidence</h2>
+            <p id="txt-ai-subtitle" class="text-[11px] text-energy-slate">คลิกการ์ดเพื่อไฮไลต์ช่วงเวลาและล็อกจุดบนกราฟ</p>
+          </div>
+          <span id="txt-ai-mode-badge" class="px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40">FREE HOVER</span>
+        </div>
+
+        <!-- Live Selected Timestamp Values Box -->
+        <div class="bg-navy-950 border border-navy-700 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="txt-selected-ts-label" class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-energy-slate">SELECTED TIMESTAMP VALUES</span>
+            <span id="txt-selected-ts-value" class="text-xs font-mono font-bold text-plant-ay1"></span>
+          </div>
+          <div id="snap-metrics-list" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Interactive Expandable Key Findings List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="txt-findings-header" class="text-xs font-bold text-white">Key Findings</span>
+            <span id="txt-findings-count" class="text-[11px] font-mono text-energy-slate">0 Items</span>
+          </div>
+          <div id="ai-findings-list" class="space-y-2"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- System Drill-Down Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div class="bg-navy-900 border border-navy-700 rounded-xl max-w-lg w-full p-4 sm:p-5 space-y-3 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-navy-700 pb-2.5">
+        <div>
+          <span id="modal-badge" class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-navy-800 text-plant-ay1 mb-1"></span>
+          <h3 id="modal-title" class="text-sm sm:text-base font-bold text-white"></h3>
+        </div>
+        <button type="button" id="btn-close-modal" class="text-energy-slate hover:text-white text-lg leading-none px-1.5">&times;</button>
+      </div>
+      <div id="modal-body" class="text-xs sm:text-sm text-[#E8EEF5] space-y-2 leading-relaxed"></div>
+      <div class="pt-2 flex justify-end">
+        <button type="button" id="btn-modal-ok" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white border border-navy-700">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * HOLT Energy Monitor (Rev.3) — Standalone Single-File Dashboard
+     * Complete, zero-error implementation with explicit constants and clean rendering.
+     */
+
+    const PLANT_COLORS = {
+      AY1: '#22D3EE',
+      RX2: '#A78BFA',
+      RX3: '#FB7185',
+    };
+
+    const SEMANTIC = {
+      emerald: '#34D399',
+      amber: '#FBBF24',
+      slate: '#94A3B8',
+      white: '#FFFFFF',
+      baseline: '#64748B',
+      totalLoad: '#E2E8F0',
+    };
+
+    // Calm, low-fatigue colors at ~85% opacity for Rows 2–6 so anomalies & cursor pop clearly
+    const CONTEXT_SERIES_COLORS = {
+      temp: '#38BDF8',
+      chiller: '#818CF8',
+      compAir: '#5EEAD4',
+      production: '#7DD3FC',
+      solar: '#6EE7B7',
+    };
+
+    const I18N = {
+      th: {
+        appTitle: 'HOLT Energy Monitor',
+        appSubtitle: 'Asia/Bangkok Timezone • เฝ้าระวังและวิเคราะห์ข้าม 3 โรงงาน',
+        scopeLabel: 'ขอบเขต:',
+        allPlants: 'รวม 3 โรงงาน',
+        granDay: 'รายวัน',
+        gran7d: '7 วัน',
+        granMonth: 'รายเดือน',
+        granYear: 'รายปี',
+        latestBtn: 'ปีนี้',
+        calBtn: 'ม.ค.–ธ.ค.',
+        fyBtn: 'ปีงบ เม.ย.–มี.ค.',
+        updatedBadge: 'กำลังโหลดข้อมูล…',
+        unlockPrefix: 'ล็อกจุด:',
+        unlockBtn: 'ปลดล็อก',
+        periodToggleNov: 'โหมด: พ.ย. MTD',
+        periodToggleOct: 'โหมด: ปิดบิล ต.ค.',
+        drawerBtnOpen: 'ดูรายละเอียด TOU & Demand',
+        drawerBtnClose: 'ซ่อนรายละเอียด TOU & Demand',
+        drawerContext: 'ข้อมูลสะสมถึง 25 พ.ย. + คาดการณ์สิ้นเดือน เทียบใบแจ้งหนี้จริง ต.ค. 2026',
+        drawerNote: '* ค่าไฟสุทธิรวม Ft • วันคงเหลือคำนวณตามปฏิทินวันทำงาน / วันหยุด / TOU',
+        col1Title: 'สัดส่วนการใช้ไฟรายโรงงาน & Peak Demand ที่เรียกเก็บ (kW)',
+        col2Title: 'เปรียบเทียบช่วงเวลา TOU (ปิดบิล ต.ค. เทียบ คาดการณ์ พ.ย.)',
+        col3Title: 'การแยกส่วนต่างค่าไฟฟ้า (Cost Variance Attribution)',
+        thPlant: 'โรงงาน',
+        thActual: 'ใช้จริง',
+        thForecast: 'คาดสิ้นเดือน',
+        thPeak: 'Peak kW',
+        thVsOct: 'เทียบ ต.ค.',
+        thTouPeriod: 'ช่วงเวลา TOU',
+        thOctAct: 'ต.ค. จริง',
+        thNovFc: 'พ.ย. คาดการณ์',
+        thFcCost: 'ค่าไฟคาดการณ์',
+        bridgeNote: 'แยกผลกระทบแบบไม่ซ้ำซ้อนระหว่าง Volume, TOU Mix Shift และ Peak Demand',
+        syncTitle: 'ไทม์ไลน์เปรียบเทียบ 6 แถวซิงก์กัน (Synchronized Timeline)',
+        hintFree: 'เลื่อนเมาส์ดูอิสระ • คลิกจุดเพื่อล็อกหยุดดูค่า',
+        hintLocked: 'ล็อกจุดวันที่อยู่ • คลิกจุดเดิม ปุ่มปลดล็อก หรือกด Esc เพื่อเลื่อนอิสระ',
+        chkBaseline: 'เส้นฐาน (Baseline)',
+        chkTotalLoad: 'โหลดรวม AY1 (AY1 Total Site Load)',
+        aiTitle: 'AI Insights & Evidence',
+        aiSubtitle: 'คลิกการ์ดเพื่อไฮไลต์ช่วงเวลาและล็อกจุดบนกราฟ',
+        modeFree: 'FREE HOVER',
+        modeLocked: 'LOCKED',
+        selectedTsLabel: 'ค่าข้อมูล ณ จุดเวลาที่เลือก',
+        findingsHeader: 'ประเด็นสำคัญที่ตรวจพบ (Key Findings)',
+        itemsSuffix: 'รายการ',
+        noData: 'ไม่มีข้อมูล',
+        futureBlank: 'Future (ยังไม่ถึงเวลา)',
+        observation: 'ข้อสังเกตหลัก (Observation)',
+        context: 'บริบทและหลักฐานเปรียบเทียบ (Context & Counter-evidence)',
+        suggestedCheck: 'จุดที่ควรตรวจสอบต่อ (Suggested Check)',
+        openDetail: 'เปิดรายละเอียดระบบย่อย',
+        closeBtn: 'ปิดหน้าต่าง',
+        partialMeter: 'AY1/RX2 ครบ • RX3 รออัปเดตบางช่วง',
+        axisColLabel: 'แกน / โรงงาน',
+        legendActual: 'ค่าจริง',
+        legendBaseline: 'เส้นฐาน',
+        legendAy1Total: 'โหลดรวม AY1',
+        vsBaseSuffix: 'เทียบฐาน',
+        sharedRefLabel: 'อ้างอิงร่วม',
+        row1Title: '1. พลังงานไฟฟ้าซื้อจากกริด — แยกสเกลรายโรงงาน',
+        row2Title: '2. อุณหภูมิภายนอก (°C)',
+        row2Badge: 'ค่าอ้างอิงร่วมทั้ง 3 โรงงาน',
+        row3Title: '3. กำลังไฟระบบ Chiller เทียบอุณหภูมิภายนอก (kW)',
+        row3Badge: 'สหสัมพันธ์โหลดทำความเย็น',
+        row4Title: '4. กำลังไฟระบบลมอัด (Compressed Air kW)',
+        row5Title: '5. ยอดผลิตผ่านเกณฑ์ (Good Pass) และพลังงานกระบวนการ',
+        row5Badge: 'บริบทปริมาณการผลิต',
+        row6Title: '6. การผลิตไฟฟ้าโซลาร์บนหลังคา (เฉพาะพื้นที่ AY1)',
+        row6Badge: 'ใช้เองภายใน AY1',
+      },
+      en: {
+        appTitle: 'HOLT Energy Monitor',
+        appSubtitle: 'Asia/Bangkok Timezone • Cross-Plant Energy & Anomaly Analytics',
+        scopeLabel: 'SCOPE:',
+        allPlants: 'All Plants',
+        granDay: 'Day',
+        gran7d: '7 Days',
+        granMonth: 'Month',
+        granYear: 'Year',
+        latestBtn: 'Latest',
+        calBtn: 'Jan–Dec',
+        fyBtn: 'FY Apr–Mar',
+        updatedBadge: 'Updated Nov 25 11:00',
+        unlockPrefix: 'Pinned:',
+        unlockBtn: 'Unlock',
+        periodToggleNov: 'View: Nov MTD',
+        periodToggleOct: 'View: Oct Closed',
+        drawerBtnOpen: 'TOU & Demand Details',
+        drawerBtnClose: 'Collapse TOU & Demand',
+        drawerContext: 'Actual MTD through Nov 25 + Month-End Forecast vs. Oct 2026 Closed Utility Bill',
+        drawerNote: '* Net THB includes Ft • Remaining days projected via actual weekday/holiday TOU calendar',
+        col1Title: 'Plant Contribution & Billed Peak Demand (kW)',
+        col2Title: 'TOU Period Comparison (Oct Closed vs. Nov Forecast)',
+        col3Title: 'Cost Variance Attribution',
+        thPlant: 'Plant',
+        thActual: 'Actual',
+        thForecast: 'Forecast',
+        thPeak: 'Peak kW',
+        thVsOct: 'vs. Oct',
+        thTouPeriod: 'TOU Period',
+        thOctAct: 'Oct Actual',
+        thNovFc: 'Nov Fcst',
+        thFcCost: 'Fcst Cost',
+        bridgeNote: 'Non-overlapping decomposition of Volume, TOU Mix Shift, and Peak Demand charge.',
+        syncTitle: 'Synchronized Multi-Row Timeline',
+        hintFree: 'Free hover enabled • Click any point to lock timestamp',
+        hintLocked: 'Timestamp locked • Re-click point, Unlock, or press Esc to release',
+        chkBaseline: 'Baseline',
+        chkTotalLoad: 'AY1 Total Site Load',
+        aiTitle: 'AI Insights & Evidence',
+        aiSubtitle: 'Tap card to highlight window & pin chart timestamp',
+        modeFree: 'FREE HOVER',
+        modeLocked: 'LOCKED',
+        selectedTsLabel: 'SELECTED TIMESTAMP VALUES',
+        findingsHeader: 'Key Findings',
+        itemsSuffix: 'Items',
+        noData: 'No Data',
+        futureBlank: 'Future',
+        observation: 'Observation',
+        context: 'Context & Counter-evidence',
+        suggestedCheck: 'Suggested Check',
+        openDetail: 'Open System Drill-Down',
+        closeBtn: 'Close',
+        partialMeter: 'AY1/RX2 Complete • RX3 Partial',
+        axisColLabel: 'AXIS / PLANT',
+        legendActual: 'Actual',
+        legendBaseline: 'Baseline',
+        legendAy1Total: 'AY1 Total Load',
+        vsBaseSuffix: 'vs base',
+        sharedRefLabel: 'Shared Ref',
+        row1Title: '1. Grid Import Power — Independent Scale Small Multiples',
+        row2Title: '2. Outdoor Temperature (°C)',
+        row2Badge: 'Shared Reference Across All 3 Plants',
+        row3Title: '3. Chiller System Power vs. Outdoor Temp (kW)',
+        row3Badge: 'Cooling Load Correlation',
+        row4Title: '4. Compressed Air Power (kW)',
+        row5Title: '5. Production Output (Good Pass) & Process Energy',
+        row5Badge: 'Throughput Context',
+        row6Title: '6. Solar Rooftop Generation (AY1 Facility Only)',
+        row6Badge: 'AY1 Self-Consumed',
+      }
+    };
+
+    const AI_INSIGHTS=[];const NOV_2026_POINTS=[],SEVEN_DAY_POINTS=[],DAY_HOUR_POINTS=[],YEAR_2026_POINTS=[];
+    // Application State — Starts in Free-Hover mode (isLocked = false) on initial load
+    const state = {
+      lang: 'th',
+      scope: 'ALL',          // ALL | AY1 | RX2 | RX3
+      granularity: 'Month',  // Day | 7 Days | Month | Year
+      calendarMode: 'CAL',   // CAL | FY
+      periodMode: 'NOV_MTD', // NOV_MTD | OCT_CLOSED
+      year: 2026,
+      drawerOpen: false,
+      showBaseline: true,
+      showTotalLoad: true,
+      isLocked: false,       // Free-Hover mode by default
+      activeIndex: 19,       // Initial pointer position (Nov 20)
+      selectedInsightId: null,
+      expandedInsightIds: new Set(),
+    };
+
+    function getActiveDataset() {
+      if (state.granularity === 'Year') return YEAR_2026_POINTS;
+      if (state.granularity === '7 Days') return SEVEN_DAY_POINTS;
+      if (state.granularity === 'Day') return DAY_HOUR_POINTS;
+      return NOV_2026_POINTS;
+    }
+
+    function clampIndex(idx, data) {
+      if (!data || data.length === 0) return 0;
+      return Math.max(0, Math.min(data.length - 1, idx));
+    }
+
+    function getVisiblePlants() {
+      return state.scope === 'ALL' ? ['AY1', 'RX2', 'RX3'] : [state.scope];
+    }
+
+    // Semantic delta coloring: Green (#34D399) <= 0 (favorable/lower), Amber (#FBBF24) > 0 (higher/watch)
+    function semanticDeltaClass(val) {
+      if (val === null || val === undefined || Number.isNaN(val)) return 'text-energy-slate';
+      return val <= 0 ? 'text-energy-emerald' : 'text-amber-300';
+    }
+
+    function renderHeaderAndControls() {
+      const t = I18N[state.lang];
+      document.documentElement.lang = state.lang;
+
+      document.getElementById('txt-app-title').textContent = t.appTitle;
+      document.getElementById('txt-app-subtitle').textContent = t.appSubtitle;
+      document.getElementById('txt-scope-label').textContent = t.scopeLabel;
+      document.querySelector('[data-scope="ALL"]').textContent = t.allPlants;
+      document.querySelector('[data-granularity="Day"]').textContent = t.granDay;
+      document.querySelector('[data-granularity="7 Days"]').textContent = t.gran7d;
+      document.querySelector('[data-granularity="Month"]').textContent = t.granMonth;
+      document.querySelector('[data-granularity="Year"]').textContent = t.granYear;
+      document.getElementById('btn-latest-period').textContent = t.latestBtn;
+      document.querySelector('[data-cal="CAL"]').textContent = t.calBtn;
+      document.querySelector('[data-cal="FY"]').textContent = t.fyBtn;
+      document.getElementById('txt-updated-badge').textContent = t.updatedBadge;
+      document.getElementById('txt-unlock-prefix').textContent = t.unlockPrefix;
+
+      document.getElementById('txt-period-label').textContent =
+        state.calendarMode === 'FY' ? `FY ${state.year - 1}–${String(state.year).slice(-2)}` : `Calendar ${state.year}`;
+
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        const active = btn.dataset.scope === state.scope;
+        btn.className = `scope-btn px-2.5 py-1 rounded-md font-semibold flex items-center gap-1.5 transition ${
+          active ? 'bg-navy-800 text-white border border-plant-ay1/50' : 'text-energy-slate hover:text-white'
+        }`;
+      });
+
+      document.querySelectorAll('.gran-btn').forEach(btn => {
+        const active = btn.dataset.granularity === state.granularity;
+        btn.className = `gran-btn px-2 py-1 rounded-md font-semibold transition ${
+          active ? 'bg-navy-800 text-white border border-plant-ay1/50' : 'text-energy-slate hover:text-white'
+        }`;
+      });
+
+      document.querySelectorAll('.cal-btn').forEach(btn => {
+        const active = btn.dataset.cal === state.calendarMode;
+        btn.className = `cal-btn px-2 py-1 rounded-md font-semibold transition ${
+          active ? 'bg-navy-800 text-white border border-plant-ay1/50' : 'text-energy-slate hover:text-white'
+        }`;
+      });
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        const active = btn.dataset.lang === state.lang;
+        btn.className = `lang-btn px-2 py-1 rounded-md transition ${
+          active ? 'bg-plant-ay1 text-navy-950 font-extrabold' : 'text-energy-slate hover:text-white'
+        }`;
+      });
+
+      const data = getActiveDataset();
+      const pt = data[clampIndex(state.activeIndex, data)];
+      const unlockBtn = document.getElementById('btn-unlock-date');
+      if (state.isLocked && pt) {
+        unlockBtn.classList.remove('hidden');
+        unlockBtn.classList.add('inline-flex');
+        document.getElementById('txt-locked-badge').textContent = pt.label;
+      } else {
+        unlockBtn.classList.add('hidden');
+        unlockBtn.classList.remove('inline-flex');
+      }
+    }
+
+    function renderExecutiveSummary() {
+      const t = I18N[state.lang];
+      const isTh = state.lang === 'th';
+      const isNovMtd = state.periodMode === 'NOV_MTD';
+      const strip = document.getElementById('exec-strip-summary');
+
+      document.getElementById('btn-toggle-period-mode').textContent = isNovMtd ? t.periodToggleNov : t.periodToggleOct;
+
+      if (isNovMtd) {
+        if (isTh) {
+          strip.innerHTML = `
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40">พ.ย. MTD (ถึง 25 พ.ย.)</span>
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class="text-xs sm:text-sm text-energy-slate">ไฟซื้อสะสม:</span>
+                <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">2,959 MWh</span>
+                <span class="text-xs sm:text-sm font-mono font-bold text-white">(คาดสิ้นเดือน 3,618 MWh)</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-mono font-semibold">
+                <span class="px-2 py-0.5 rounded bg-navy-950 border border-amber-400/40 text-amber-300">+48 MWh / +1.3% เทียบ ต.ค.</span>
+                <span class="px-2 py-0.5 rounded bg-navy-950 border border-amber-400/40 text-amber-300">+38 MWh / +1.1% เทียบเป้า</span>
+              </div>
+            </div>
+            <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+            <div class="flex flex-wrap items-baseline gap-2">
+              <span class="text-xs sm:text-sm text-energy-slate">ค่าไฟคาดสิ้นเดือน:</span>
+              <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">฿15.36M</span>
+              <span class="text-xs sm:text-sm font-mono font-semibold text-amber-300">(+฿0.34M / +2.3% เทียบ ต.ค.)</span>
+            </div>
+            <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono font-semibold">
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.AY1}"></span><span class="text-[#E8EEF5]">AY1</span> <span class="text-white font-bold">+฿185k</span></span>
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.RX2}"></span><span class="text-[#E8EEF5]">RX2</span> <span class="text-white font-bold">+฿12k</span></span>
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.RX3}"></span><span class="text-[#E8EEF5]">RX3</span> <span class="text-white font-bold">+฿143k</span></span>
+            </div>
+          `;
+        } else {
+          strip.innerHTML = `
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40">NOV MTD (THRU NOV 25)</span>
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class="text-xs sm:text-sm text-energy-slate">Grid Import:</span>
+                <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">2,959 MWh</span>
+                <span class="text-xs sm:text-sm font-mono font-bold text-white">(Fcst 3,618 MWh)</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-mono font-semibold">
+                <span class="px-2 py-0.5 rounded bg-navy-950 border border-amber-400/40 text-amber-300">+48 MWh / +1.3% vs Oct</span>
+                <span class="px-2 py-0.5 rounded bg-navy-950 border border-amber-400/40 text-amber-300">+38 MWh / +1.1% vs Budget</span>
+              </div>
+            </div>
+            <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+            <div class="flex flex-wrap items-baseline gap-2">
+              <span class="text-xs sm:text-sm text-energy-slate">Forecast Utility Bill:</span>
+              <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">฿15.36M</span>
+              <span class="text-xs sm:text-sm font-mono font-semibold text-amber-300">(+฿0.34M / +2.3% vs Oct)</span>
+            </div>
+            <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono font-semibold">
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.AY1}"></span><span class="text-[#E8EEF5]">AY1</span> <span class="text-white font-bold">+฿185k</span></span>
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.RX2}"></span><span class="text-[#E8EEF5]">RX2</span> <span class="text-white font-bold">+฿12k</span></span>
+              <span class="px-2.5 py-1 rounded-md bg-navy-950 border border-navy-700 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PLANT_COLORS.RX3}"></span><span class="text-[#E8EEF5]">RX3</span> <span class="text-white font-bold">+฿143k</span></span>
+            </div>
+          `;
+        }
+      } else {
+        // Oct 2026 Closed Bill Mode
+        strip.innerHTML = isTh ? `
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-navy-800 text-plant-ay1 border border-plant-ay1/40">ต.ค. 2026 ปิดบิลจริง</span>
+            <div class="flex flex-wrap items-baseline gap-2">
+              <span class="text-xs sm:text-sm text-energy-slate">ไฟซื้อรวม:</span>
+              <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">3,570 MWh</span>
+              <span class="px-2 py-0.5 rounded bg-navy-950 border border-energy-emerald/40 text-xs font-mono font-semibold text-energy-emerald">-2.2% vs Budget</span>
+            </div>
+          </div>
+          <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+          <div class="flex flex-wrap items-baseline gap-2">
+            <span class="text-xs sm:text-sm text-energy-slate">ยอดบิลการไฟฟ้าจริง:</span>
+            <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">฿15.02M</span>
+            <span class="text-xs sm:text-sm font-mono text-energy-slate">(On-Peak 56.3% / Off-Peak 43.7%)</span>
+          </div>
+        ` : `
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-navy-800 text-plant-ay1 border border-plant-ay1/40">OCT 2026 CLOSED BILL</span>
+            <div class="flex flex-wrap items-baseline gap-2">
+              <span class="text-xs sm:text-sm text-energy-slate">Total Grid Import:</span>
+              <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">3,570 MWh</span>
+              <span class="px-2 py-0.5 rounded bg-navy-950 border border-energy-emerald/40 text-xs font-mono font-semibold text-energy-emerald">-2.2% vs Budget</span>
+            </div>
+          </div>
+          <span class="hidden 2xl:inline text-navy-700 text-xl">|</span>
+          <div class="flex flex-wrap items-baseline gap-2">
+            <span class="text-xs sm:text-sm text-energy-slate">Closed Utility Bill:</span>
+            <span class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[28px] text-white tracking-tight">฿15.02M</span>
+            <span class="text-xs sm:text-sm font-mono text-energy-slate">(On-Peak 56.3% / Off-Peak 43.7%)</span>
+          </div>
+        `;
+      }
+
+      document.getElementById('txt-drawer-btn').textContent = state.drawerOpen ? t.drawerBtnClose : t.drawerBtnOpen;
+      document.getElementById('drawer-chevron').style.transform = state.drawerOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      document.getElementById('txt-drawer-context').textContent = t.drawerContext;
+      document.getElementById('txt-drawer-note').textContent = t.drawerNote;
+      document.getElementById('txt-col1-title').textContent = t.col1Title;
+      document.getElementById('txt-col2-title').textContent = t.col2Title;
+      document.getElementById('txt-col3-title').textContent = t.col3Title;
+      document.getElementById('txt-bridge-note').textContent = t.bridgeNote;
+
+      document.getElementById('th-plant').textContent = t.thPlant;
+      document.getElementById('th-actual').textContent = t.thActual;
+      document.getElementById('th-forecast').textContent = t.thForecast;
+      document.getElementById('th-peak').textContent = t.thPeak;
+      document.getElementById('th-vsoct').textContent = t.thVsOct;
+      document.getElementById('th-tou-period').textContent = t.thTouPeriod;
+      document.getElementById('th-oct-act').textContent = t.thOctAct;
+      document.getElementById('th-nov-fc').textContent = t.thNovFc;
+      document.getElementById('th-fc-cost').textContent = t.thFcCost;
+
+      const drawer = document.getElementById('tou-demand-drawer');
+      if (state.drawerOpen) {
+        drawer.style.maxHeight = '950px';
+        drawer.style.opacity = '1';
+      } else {
+        drawer.style.maxHeight = '0px';
+        drawer.style.opacity = '0';
+      }
+
+      // Column 1: Plant Contribution & Billed Peak Demand (kW) — White monetary values
+      const plantDemandRows = [
+        { plant: 'AY1', color: PLANT_COLORS.AY1, act: '1,365', fc: '1,668 (+1.4%)', fcCls: 'text-amber-300', peak: '3,340 / 3,340', diff: '+฿185,000' },
+        { plant: 'RX2', color: PLANT_COLORS.RX2, act: '876', fc: '1,071 (-0.4%)', fcCls: 'text-energy-emerald', peak: '1,960 / 1,980', diff: '+฿12,000' },
+        { plant: 'RX3', color: PLANT_COLORS.RX3, act: '718', fc: '879 (+3.4%)', fcCls: 'text-amber-300', peak: '1,710 / 1,710', diff: '+฿143,000' },
+      ];
+
+      document.getElementById('exec-plant-tbody').innerHTML = plantDemandRows.map(p => `
+        <tr>
+          <td class="py-2 pr-2 font-bold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>${p.plant}
+          </td>
+          <td class="py-2 px-2 text-right text-white font-semibold">${p.act}</td>
+          <td class="py-2 px-2 text-right font-semibold ${p.fcCls}">${p.fc}</td>
+          <td class="py-2 px-2 text-right text-[#E8EEF5]">${p.peak}</td>
+          <td class="py-2 pl-2 text-right font-bold text-white">${p.diff}</td>
+        </tr>
+      `).join('');
+
+      // Column 2: TOU Period Comparison — Crisp White Forecast Costs
+      const touRows = [
+        { name: 'On-Peak', nameCls: 'text-amber-300 font-bold', oct: '2,010 (56.3%)', nov: '2,113 (58.4%)', novCls: 'text-amber-300 font-semibold', cost: '฿10.42M' },
+        { name: 'Off-Peak', nameCls: 'text-energy-emerald font-bold', oct: '1,560 (43.7%)', nov: '1,505 (41.6%)', novCls: 'text-energy-emerald font-semibold', cost: '฿4.01M' },
+        { name: 'Demand Charge', nameCls: 'text-white font-bold', oct: '6,820 kW', nov: '7,030 kW', novCls: 'text-amber-300 font-semibold', cost: '฿0.93M' },
+      ];
+
+      document.getElementById('exec-tou-tbody').innerHTML = touRows.map(r => `
+        <tr>
+          <td class="py-2 pr-2 ${r.nameCls}">${r.name}</td>
+          <td class="py-2 px-2 text-right text-[#E8EEF5]">${r.oct}</td>
+          <td class="py-2 px-2 text-right ${r.novCls}">${r.nov}</td>
+          <td class="py-2 pl-2 text-right text-white font-bold">${r.cost}</td>
+        </tr>
+      `).join('');
+
+      // Column 3: Cost Variance Attribution — White monetary values
+      const bridgeItems = [
+        { label: '1. Volume (+48 MWh)', val: '+฿192,000' },
+        { label: '2. TOU Mix Shift (+2.1%)', val: '+฿86,000' },
+        { label: '3. Peak Demand (AY1 & RX3)', val: '+฿62,000' },
+      ];
+
+      document.getElementById('exec-cost-bridge').innerHTML = bridgeItems.map(b => `
+        <div class="flex items-center justify-between bg-navy-900 px-3 py-2 rounded-lg border border-navy-700">
+          <span class="text-[#E8EEF5] font-medium">${b.label}</span>
+          <span class="font-bold text-white">${b.val}</span>
+        </div>
+      `).join('');
+    }
+
+    // Build SVG line chart with calm visual hierarchy, r=2.1 daily nodes, r=4.6 Amber anomalies, r=5.5 active cursor halo
+    function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx) {
+      const W = 900;
+      const H = 98;
+      const padX = 22;
+      const padTop = 14;
+      const padBot = 14;
+      const plotW = W - padX * 2;
+      const plotH = H - padTop - padBot;
+
+      const validVals = [];
+      points.forEach(p => {
+        if (p[seriesKey] !== null && p[seriesKey] !== undefined) validVals.push(p[seriesKey]);
+        if (state.showBaseline && p[baseKey] !== null && p[baseKey] !== undefined) validVals.push(p[baseKey]);
+        if (state.showTotalLoad && totalKey && p[totalKey] !== null && p[totalKey] !== undefined) validVals.push(p[totalKey]);
+      });
+
+      const minVal = validVals.length ? Math.min(...validVals) * 0.94 : 0;
+      const maxVal = validVals.length ? Math.max(...validVals) * 1.05 : 100;
+      const span = Math.max(1e-6, maxVal - minVal);
+
+      const xAt = idx => {
+        if (points.length <= 1) return W / 2;
+        return padX + (idx / (points.length - 1)) * plotW;
+      };
+      const yAt = val => padTop + (1 - (val - minVal) / span) * plotH;
+
+      // Subtle horizontal gridlines
+      const gridSvg = [0.2, 0.5, 0.8].map(frac => {
+        const gy = padTop + frac * plotH;
+        return `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="#1E2E4A" stroke-width="0.8" stroke-dasharray="2 3" />`;
+      }).join('');
+
+      // Active vertical highlight band & dashed crosshair
+      const safeIdx = clampIndex(activeIdx, points);
+      const activeX = xAt(safeIdx);
+      const bandW = Math.max(18, (plotW / Math.max(8, points.length)) * 0.72);
+      const activePt = points[safeIdx];
+      const activeY = (activePt && !activePt.isFuture && activePt[seriesKey] !== null && activePt[seriesKey] !== undefined)
+        ? yAt(activePt[seriesKey])
+        : H / 2;
+
+      const highlightSvg = `
+        <rect x="${(activeX - bandW / 2).toFixed(1)}" y="2" width="${bandW.toFixed(1)}" height="${H - 4}" rx="5"
+              fill="${state.isLocked ? 'rgba(251, 191, 36, 0.12)' : 'rgba(148, 163, 184, 0.11)'}" />
+        <line x1="${activeX.toFixed(1)}" y1="2" x2="${activeX.toFixed(1)}" y2="${H - 2}"
+              stroke="${state.isLocked ? SEMANTIC.amber : '#CBD5E1'}" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.85" />
+      `;
+
+      // Baseline dashed line
+      let baseSvg = '';
+      if (state.showBaseline && points.length > 0 && points[0][baseKey] !== null && points[0][baseKey] !== undefined) {
+        const by = yAt(points[0][baseKey]).toFixed(1);
+        baseSvg = `<line x1="${padX}" y1="${by}" x2="${W - padX}" y2="${by}" stroke="${SEMANTIC.baseline}" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.82" />`;
+      }
+
+      // Optional AY1 Total Site Load dashed curve
+      let totalSvg = '';
+      if (state.showTotalLoad && totalKey) {
+        const segs = [];
+        let curSeg = [];
+        points.forEach((p, i) => {
+          if (!p.isFuture && p[totalKey] !== null && p[totalKey] !== undefined) {
+            curSeg.push(`${curSeg.length === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p[totalKey]).toFixed(1)}`);
+          } else if (curSeg.length) {
+            segs.push(curSeg.join(' '));
+            curSeg = [];
+          }
+        });
+        if (curSeg.length) segs.push(curSeg.join(' '));
+        totalSvg = segs.map(d =>
+          `<path d="${d}" fill="none" stroke="${SEMANTIC.totalLoad}" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.82" />`
+        ).join('');
+      }
+
+      // Primary series line segments (breaks cleanly across Future/null points)
+      const lineSegs = [];
+      let currentSeg = [];
+      const nodesList = [];
+
+      points.forEach((p, i) => {
+        const val = p[seriesKey];
+        if (p.isFuture || val === null || val === undefined) {
+          if (currentSeg.length) {
+            lineSegs.push(currentSeg.join(' '));
+            currentSeg = [];
+          }
+          return;
+        }
+        const cx = Number(xAt(i).toFixed(1));
+        const cy = Number(yAt(val).toFixed(1));
+        currentSeg.push(`${currentSeg.length === 0 ? 'M' : 'L'}${cx},${cy}`);
+        nodesList.push({ i, cx, cy, isActive: i === safeIdx, isAnomaly: Boolean(p.anomaly) });
+      });
+      if (currentSeg.length) lineSegs.push(currentSeg.join(' '));
+
+      const lineSvg = lineSegs.map(d =>
+        `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-opacity="0.85" stroke-linecap="round" stroke-linejoin="round" />`
+      ).join('');
+
+      // Calm daily nodes (r=2.1), prominent Amber anomalies (r=4.6), highlighted active point (r=5.5 + halo)
+      const nodesSvg = nodesList.map(n => {
+        if (n.isActive) return '';
+        if (n.isAnomaly) {
+          return `
+            <circle cx="${n.cx}" cy="${n.cy}" r="7.5" fill="${SEMANTIC.amber}" opacity="0.22" />
+            <circle cx="${n.cx}" cy="${n.cy}" r="4.6" fill="#0B1423" stroke="${SEMANTIC.amber}" stroke-width="2.2" />
+          `;
+        }
+        return `<circle cx="${n.cx}" cy="${n.cy}" r="2.1" fill="#0B1423" stroke="${color}" stroke-width="1.35" stroke-opacity="0.78" />`;
+      }).join('');
+
+      const activeDotHighlight = (activePt && !activePt.isFuture && activePt[seriesKey] !== null && activePt[seriesKey] !== undefined)
+        ? `
+          <circle cx="${activeX.toFixed(1)}" cy="${activeY.toFixed(1)}" r="9" fill="${state.isLocked ? SEMANTIC.amber : color}" opacity="0.25" />
+          <circle cx="${activeX.toFixed(1)}" cy="${activeY.toFixed(1)}" r="5.5" fill="#FFFFFF" stroke="${state.isLocked ? SEMANTIC.amber : color}" stroke-width="2.4" />
+        `
+        : '';
+
+      return `
+        <svg class="sync-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" data-role="sync-svg">
+          ${gridSvg}
+          ${highlightSvg}
+          ${baseSvg}
+          ${totalSvg}
+          ${lineSvg}
+          ${nodesSvg}
+          ${activeDotHighlight}
+        </svg>
+      `;
+    }
+
+    function renderCharts() {
+      const t = I18N[state.lang];
+      const data = getActiveDataset();
+      const activeIdx = clampIndex(state.activeIndex, data);
+      const activePt = data[activeIdx];
+      const plants = getVisiblePlants();
+
+      document.getElementById('txt-sync-title').textContent = t.syncTitle;
+      const rangeLabels = {
+        'Day': 'Nov 20, 2026 (00:00–23:00)',
+        '7 Days': 'Nov 19 – Nov 25, 2026',
+        'Month': 'Nov 2026 (1–25)',
+        'Year': `${state.year} (Jan–Dec)`
+      };
+      document.getElementById('txt-active-range-pill').textContent = rangeLabels[state.granularity] || 'Nov 2026 (1–25)';
+      document.getElementById('txt-interaction-hint').textContent = state.isLocked ? t.hintLocked : t.hintFree;
+      document.getElementById('txt-chk-baseline').textContent = t.chkBaseline;
+      document.getElementById('txt-chk-total-load').textContent = t.chkTotalLoad;
+      document.getElementById('txt-axis-col-label').textContent = t.axisColLabel;
+
+      // Header mode pill & unlock button
+      const headerModePill = document.getElementById('txt-header-mode-pill');
+      const headerUnlockBtn = document.getElementById('btn-header-unlock');
+      headerUnlockBtn.textContent = t.unlockBtn;
+      if (state.isLocked) {
+        headerModePill.textContent = t.modeLocked;
+        headerModePill.className = 'px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#2A210B] text-amber-300 border border-amber-400/50';
+        headerUnlockBtn.classList.remove('hidden');
+      } else {
+        headerModePill.textContent = t.modeFree;
+        headerModePill.className = 'px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40';
+        headerUnlockBtn.classList.add('hidden');
+      }
+
+      // Shared X-axis ticks
+      const tickCount = Math.min(data.length, 9);
+      const tickIndices = [];
+      for (let k = 0; k < tickCount; k++) {
+        tickIndices.push(Math.round((k / Math.max(1, tickCount - 1)) * (data.length - 1)));
+      }
+      document.getElementById('shared-xaxis-ticks').innerHTML = tickIndices
+        .map(idx => `<span>${data[idx].shortTick}</span>`)
+        .join('');
+
+      // Floating Date Badge across plot area
+      const pct = data.length > 1 ? (activeIdx / (data.length - 1)) * 100 : 50;
+      const badgeCls = state.isLocked
+        ? 'bg-energy-amber text-navy-950 border border-amber-200 shadow-lg'
+        : 'bg-navy-800/95 text-white border border-plant-ay1/50 shadow';
+
+      const floatingBadgeHtml = activePt ? `
+        <div class="floating-date-badge px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold ${badgeCls}"
+             style="left: calc(24px + (100% - 48px) * ${(pct / 100).toFixed(4)});">
+          ${activePt.label}${state.isLocked ? ' • PIN' : ''}
+        </div>
+      ` : '';
+
+      // Row 1: Grid Import Power — Independent Scale Small Multiples
+      const gridSubRowsHtml = plants.map(plant => {
+        const valKey = plant === 'AY1' ? 'ay1Grid' : (plant === 'RX2' ? 'rx2Grid' : 'rx3Grid');
+        const baseKey = plant === 'AY1' ? 'ay1Base' : (plant === 'RX2' ? 'rx2Base' : 'rx3Base');
+        const totalKey = plant === 'AY1' ? 'ay1Total' : null;
+        const color = PLANT_COLORS[plant];
+        const unit = 'MWh';
+
+        const curVal = activePt ? activePt[valKey] : null;
+        const curBase = activePt ? activePt[baseKey] : null;
+        const delta = (curVal !== null && curVal !== undefined && curBase !== null) ? (curVal - curBase) : null;
+        const deltaPct = (delta !== null && curBase) ? ((delta / curBase) * 100).toFixed(1) : null;
+        const deltaCls = semanticDeltaClass(delta);
+
+        const valText = (activePt && activePt.isFuture)
+          ? t.futureBlank
+          : (curVal !== null ? `${curVal.toLocaleString()} ${unit}` : t.noData);
+        const deltaText = delta !== null
+          ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} (${delta >= 0 ? '+' : ''}${deltaPct}%)`
+          : '—';
+
+        return `
+          <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
+            ${floatingBadgeHtml}
+            <!-- Compact 116px Left Side Label Column -->
+            <div class="w-[116px] shrink-0 px-2.5 py-2 border-r border-navy-700/70 flex flex-col justify-center">
+              <div class="flex items-center gap-1.5 text-xs font-bold" style="color:${color}">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+                <span>${plant}</span>
+              </div>
+              <div class="font-mono text-xs sm:text-[13px] font-bold text-white mt-0.5 truncate">${valText}</div>
+              <div class="flex items-center justify-between gap-1 text-[10px] font-mono mt-0.5">
+                <span class="text-energy-slate">B:${curBase ?? '—'}</span>
+                <span class="${deltaCls} font-semibold truncate">${deltaText}</span>
+              </div>
+            </div>
+            <!-- ~88% Wide Plot Area -->
+            <div class="flex-1 min-w-0 px-1">
+              ${buildRowSvg(data, valKey, baseKey, totalKey, color, activeIdx)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const row1Html = `
+        <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-2" data-row="grid">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold text-white">${t.row1Title}</h3>
+            <div class="flex items-center gap-3 text-[11px] font-mono text-energy-slate">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-plant-ay1 inline-block"></span>${t.legendActual}</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 border-t border-dashed border-energy-slate inline-block"></span>${t.legendBaseline}</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 border-t border-dashed border-white inline-block"></span>${t.legendAy1Total}</span>
+            </div>
+          </div>
+          <div class="space-y-1.5">${gridSubRowsHtml}</div>
+        </section>
+      `;
+
+      // Helper for Rows 2–6
+      const renderSingleBandRow = (title, badgeText, badgeCls, seriesKey, baseKey, unit, color, valueFormatter) => {
+        const curVal = activePt ? activePt[seriesKey] : null;
+        const curBase = activePt ? activePt[baseKey] : null;
+        const delta = (curVal !== null && curVal !== undefined && curBase !== null && curBase !== undefined)
+          ? (curVal - curBase)
+          : null;
+        const deltaCls = semanticDeltaClass(delta);
+        const formattedVal = (activePt && activePt.isFuture)
+          ? t.futureBlank
+          : (curVal !== null && curVal !== undefined ? valueFormatter(curVal, unit) : t.noData);
+
+        return `
+          <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-1.5" data-row="${seriesKey}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-bold text-white">${title}</h3>
+              <span class="px-2 py-0.5 rounded text-[10.5px] font-mono ${badgeCls}">${badgeText}</span>
+            </div>
+            <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
+              ${floatingBadgeHtml}
+              <div class="w-[116px] shrink-0 px-2.5 py-2 border-r border-navy-700/70 flex flex-col justify-center">
+                <div class="text-[11px] font-bold truncate" style="color:${color}">${activePt ? activePt.label : ''}</div>
+                <div class="font-mono text-xs sm:text-[13px] font-bold text-white mt-0.5 truncate">${formattedVal}</div>
+                <div class="text-[10px] font-mono mt-0.5 ${deltaCls} truncate">
+                  ${delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(seriesKey === 'tempC' ? 1 : 0)} ${t.vsBaseSuffix}` : t.sharedRefLabel}
+                </div>
+              </div>
+              <div class="flex-1 min-w-0 px-1">
+                ${buildRowSvg(data, seriesKey, baseKey, null, color, activeIdx)}
+              </div>
+            </div>
+          </section>
+        `;
+      };
+
+      const row2Html = renderSingleBandRow(
+        t.row2Title,
+        t.row2Badge,
+        'bg-navy-800 text-sky-300 border border-navy-700',
+        'tempC',
+        'tempBase',
+        '°C',
+        CONTEXT_SERIES_COLORS.temp,
+        v => `${v.toFixed(1)} °C`
+      );
+
+      const row3Html = renderSingleBandRow(
+        t.row3Title,
+        t.row3Badge,
+        'bg-navy-800 text-indigo-300 border border-navy-700',
+        'chillerKW',
+        'chillerBase',
+        'kW',
+        CONTEXT_SERIES_COLORS.chiller,
+        v => `${Number(v).toLocaleString()} kW`
+      );
+
+      const row4Html = renderSingleBandRow(
+        t.row4Title,
+        t.partialMeter,
+        'bg-[#2A210B] text-amber-300 border border-amber-400/40',
+        'compAirKW',
+        'compAirBase',
+        'kW',
+        CONTEXT_SERIES_COLORS.compAir,
+        v => `${Number(v).toLocaleString()} kW`
+      );
+
+      const row5Html = renderSingleBandRow(
+        t.row5Title,
+        t.row5Badge,
+        'bg-navy-800 text-sky-300 border border-navy-700',
+        'goodPass',
+        'goodPassBase',
+        'pcs',
+        CONTEXT_SERIES_COLORS.production,
+        v => `${Number(v).toLocaleString()} pcs`
+      );
+
+      const row6Html = renderSingleBandRow(
+        t.row6Title,
+        t.row6Badge,
+        'bg-navy-800 text-emerald-300 border border-emerald-400/30',
+        'solarAY1',
+        'solarBase',
+        'kWh',
+        CONTEXT_SERIES_COLORS.solar,
+        v => `${Number(v).toLocaleString()} kWh`
+      );
+
+      document.getElementById('chart-rows-container').innerHTML =
+        row1Html + row2Html + row3Html + row4Html + row5Html + row6Html;
+
+      bindChartInteractions();
+    }
+
+    function bindChartInteractions() {
+      const data = getActiveDataset();
+      const svgs = document.querySelectorAll('[data-role="sync-svg"]');
+
+      svgs.forEach(svg => {
+        const indexFromClientX = clientX => {
+          const rect = svg.getBoundingClientRect();
+          if (!rect.width || data.length <= 1) return 0;
+          const padPx = rect.width * (22 / 900);
+          const innerW = Math.max(1, rect.width - padPx * 2);
+          const rel = (clientX - rect.left - padPx) / innerW;
+          return clampIndex(Math.round(rel * (data.length - 1)), data);
+        };
+
+        // Free-hover cursor glides smoothly unless locked
+        svg.addEventListener('pointermove', e => {
+          if (state.isLocked) return;
+          const nextIdx = indexFromClientX(e.clientX);
+          if (nextIdx !== state.activeIndex) {
+            state.activeIndex = nextIdx;
+            renderCharts();
+            renderSelectedTimestampBox();
+          }
+        });
+
+        // Click to lock/pin timestamp (or toggle unlock if clicking already locked point)
+        svg.addEventListener('click', e => {
+          const clickedIdx = indexFromClientX(e.clientX);
+          if (state.isLocked && state.activeIndex === clickedIdx) {
+            state.isLocked = false;
+          } else {
+            state.activeIndex = clickedIdx;
+            state.isLocked = true;
+          }
+          renderHeaderAndControls();
+          renderCharts();
+          renderAiPanel();
+        });
+      });
+    }
+
+    function renderSelectedTimestampBox() {
+      const t = I18N[state.lang];
+      const data = getActiveDataset();
+      const pt = data[clampIndex(state.activeIndex, data)];
+      const box = document.getElementById('snap-metrics-list');
+      const tsEl = document.getElementById('txt-selected-ts-value');
+
+      if (!pt) return;
+      tsEl.textContent = pt.label;
+
+      if (pt.isFuture || pt.ay1Grid === null) {
+        box.innerHTML = `<div class="text-xs text-energy-slate py-1">${t.futureBlank}</div>`;
+        return;
+      }
+
+      const unit = 'MWh';
+      const dAY1 = pt.ay1Grid - pt.ay1Base;
+      const dRX2 = pt.rx2Grid - pt.rx2Base;
+      const dRX3 = pt.rx3Grid - pt.rx3Base;
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2 font-mono">
+          <span class="font-bold" style="color:${PLANT_COLORS.AY1}">AY1 Grid:</span>
+          <span class="text-white font-bold">${pt.ay1Grid} ${unit} <span class="${semanticDeltaClass(dAY1)} font-semibold">(${dAY1 >= 0 ? '+' : ''}${dAY1.toFixed(1)})</span></span>
+        </div>
+        <div class="flex items-center justify-between gap-2 font-mono">
+          <span class="font-bold" style="color:${PLANT_COLORS.RX2}">RX2 Grid:</span>
+          <span class="text-white font-bold">${pt.rx2Grid} ${unit} <span class="${semanticDeltaClass(dRX2)} font-semibold">(${dRX2 >= 0 ? '+' : ''}${dRX2.toFixed(1)})</span></span>
+        </div>
+        <div class="flex items-center justify-between gap-2 font-mono">
+          <span class="font-bold" style="color:${PLANT_COLORS.RX3}">RX3 Grid:</span>
+          <span class="text-white font-bold">${pt.rx3Grid} ${unit} <span class="${semanticDeltaClass(dRX3)} font-semibold">(${dRX3 >= 0 ? '+' : ''}${dRX3.toFixed(1)})</span></span>
+        </div>
+        <div class="pt-2 mt-1.5 border-t border-navy-700 flex items-center justify-between gap-2 text-xs font-mono">
+          <span><span class="text-energy-slate">Temp:</span> <strong class="text-sky-300">${pt.tempC}°C</strong></span>
+          <span><span class="text-energy-slate">Solar AY1:</span> <strong class="text-energy-emerald">${pt.solarAY1.toLocaleString()} kWh</strong></span>
+        </div>
+      `;
+    }
+
+    function renderAiPanel() {
+      const t = I18N[state.lang];
+      const isTh = state.lang === 'th';
+
+      document.getElementById('txt-ai-title').textContent = t.aiTitle;
+      document.getElementById('txt-ai-subtitle').textContent = t.aiSubtitle;
+      document.getElementById('txt-selected-ts-label').textContent = t.selectedTsLabel;
+      document.getElementById('txt-findings-header').textContent = t.findingsHeader;
+      document.getElementById('txt-findings-count').textContent = `${AI_INSIGHTS.length} ${t.itemsSuffix}`;
+
+      const modeBadge = document.getElementById('txt-ai-mode-badge');
+      if (state.isLocked) {
+        modeBadge.textContent = t.modeLocked;
+        modeBadge.className = 'px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#2A210B] text-amber-300 border border-amber-400/50';
+      } else {
+        modeBadge.textContent = t.modeFree;
+        modeBadge.className = 'px-2 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#102E2E] text-energy-emerald border border-energy-emerald/40';
+      }
+
+      renderSelectedTimestampBox();
+
+      const listEl = document.getElementById('ai-findings-list');
+      listEl.innerHTML = AI_INSIGHTS.map(item => {
+        const isSelected = state.selectedInsightId === item.id;
+        const isExpanded = state.expandedInsightIds.has(item.id);
+        const badgeStyle = item.tone === 'good'
+          ? 'bg-[#102E2E] text-energy-emerald border-energy-emerald/40'
+          : 'bg-[#2A210B] text-amber-300 border-amber-400/40';
+        const cardBorder = isSelected ? 'border-plant-ay1 bg-navy-800/90' : 'border-navy-700 bg-navy-950/80 hover:border-navy-700';
+
+        return `
+          <div class="rounded-xl border ${cardBorder} p-3 transition">
+            <button type="button" data-insight-toggle="${item.id}" class="w-full text-left flex items-start justify-between gap-2">
+              <div class="space-y-1 min-w-0">
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${badgeStyle}">${item.badge}</span>
+                <div class="text-xs font-bold text-white leading-snug">${isTh ? item.titleTh : item.titleEn}</div>
+              </div>
+              <span class="text-energy-slate text-xs font-mono shrink-0">${isExpanded ? '−' : '+'}</span>
+            </button>
+            ${isExpanded ? `
+              <div class="mt-2.5 pt-2.5 border-t border-navy-700/80 space-y-2 text-xs leading-relaxed">
+                <div>
+                  <div class="text-[10.5px] font-bold text-energy-slate">${t.observation}</div>
+                  <div class="text-[#E8EEF5]">${isTh ? item.obsTh : item.obsEn}</div>
+                </div>
+                <div>
+                  <div class="text-[10.5px] font-bold text-energy-slate">${t.context}</div>
+                  <div class="text-[#E8EEF5]">${isTh ? item.ctxTh : item.ctxEn}</div>
+                </div>
+                <div>
+                  <div class="text-[10.5px] font-bold text-amber-300">${t.suggestedCheck}</div>
+                  <div class="text-[#E8EEF5]">${isTh ? item.checkTh : item.checkEn}</div>
+                </div>
+                <button type="button" data-open-detail="${item.id}" class="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-navy-900 hover:bg-navy-700 text-plant-ay1 border border-plant-ay1/30 transition">
+                  <span>${t.openDetail}</span>
+                  <span>&rarr;</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-insight-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.insightToggle;
+          const found = AI_INSIGHTS.find(x => x.id === id);
+          if (!found) return;
+
+          state.selectedInsightId = id;
+          if (state.expandedInsightIds.has(id)) {
+            state.expandedInsightIds.delete(id);
+          } else {
+            state.expandedInsightIds.add(id);
+          }
+
+          const data = getActiveDataset();
+          let targetIdx = found.pointIndexMonth;
+          if (state.granularity === 'Year') targetIdx = found.pointIndexYear;
+          else if (state.granularity === '7 Days') targetIdx = found.pointIndex7d;
+          else if (state.granularity === 'Day') targetIdx = found.pointIndexDay;
+
+          state.activeIndex = clampIndex(targetIdx, data);
+          state.isLocked = true;
+
+          renderHeaderAndControls();
+          renderCharts();
+          renderAiPanel();
+        });
+      });
+
+      listEl.querySelectorAll('[data-open-detail]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          openDetailModal(btn.dataset.openDetail);
+        });
+      });
+    }
+
+    function openDetailModal(insightId) {
+      const found = AI_INSIGHTS.find(x => x.id === insightId);
+      if (!found) return;
+      const isTh = state.lang === 'th';
+
+      document.getElementById('modal-badge').textContent = found.badge;
+      document.getElementById('modal-title').textContent = isTh ? found.detailTitleTh : found.detailTitleEn;
+      document.getElementById('modal-body').innerHTML = `
+        <p><strong class="text-white">${I18N[state.lang].observation}:</strong> ${isTh ? found.obsTh : found.obsEn}</p>
+        <p><strong class="text-white">${I18N[state.lang].context}:</strong> ${isTh ? found.ctxTh : found.ctxEn}</p>
+        <p><strong class="text-amber-300">${I18N[state.lang].suggestedCheck}:</strong> ${isTh ? found.checkTh : found.checkEn}</p>
+      `;
+      document.getElementById('btn-modal-ok').textContent = I18N[state.lang].closeBtn;
+
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function releaseLock() {
+      state.isLocked = false;
+      renderHeaderAndControls();
+      renderCharts();
+      renderAiPanel();
+    }
+
+    function bindGlobalEvents() {
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.scope = btn.dataset.scope;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.gran-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.granularity = btn.dataset.granularity;
+          const data = getActiveDataset();
+          state.activeIndex = clampIndex(state.activeIndex, data);
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.cal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.calendarMode = btn.dataset.cal;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lang = btn.dataset.lang;
+          renderAll();
+        });
+      });
+
+      document.getElementById('btn-prev-period').addEventListener('click', () => {
+        shiftLive(-1);
+      });
+
+      document.getElementById('btn-next-period').addEventListener('click', () => {
+        shiftLive(1);
+      });
+
+      document.getElementById('btn-latest-period').addEventListener('click', () => {
+        anchor=newest;
+        state.granularity = 'Month';
+        state.activeIndex = 99999;
+        renderAll();
+      });
+
+      document.getElementById('btn-toggle-period-mode').addEventListener('click', () => {
+        state.periodMode = state.periodMode === 'NOV_MTD' ? 'OCT_CLOSED' : 'NOV_MTD';
+        renderExecutiveSummary();
+      });
+
+      document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        renderExecutiveSummary();
+      });
+
+      document.getElementById('chk-baseline').addEventListener('change', e => {
+        state.showBaseline = e.target.checked;
+        renderCharts();
+      });
+
+      document.getElementById('chk-total-load').addEventListener('change', e => {
+        state.showTotalLoad = e.target.checked;
+        renderCharts();
+      });
+
+      document.getElementById('btn-unlock-date').addEventListener('click', releaseLock);
+      document.getElementById('btn-header-unlock').addEventListener('click', releaseLock);
+
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeDetailModal();
+          if (state.isLocked) {
+            releaseLock();
+          }
+        }
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeDetailModal);
+      document.getElementById('btn-modal-ok').addEventListener('click', closeDetailModal);
+      document.getElementById('detail-modal').addEventListener('click', e => {
+        if (e.target.id === 'detail-modal') closeDetailModal();
+      });
+    }
+
+    function renderAll() {
+      try {
+        renderHeaderAndControls();
+        renderExecutiveSummary();
+        renderCharts();
+        renderAiPanel();
+      } catch (err) {
+        console.error('HOLT Energy Monitor render error:', err);
+      }
+    }
+
+const by=id=>document.getElementById(id),tr=(a,b)=>state.lang==='th'?a:b,num=(v,d=1)=>typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:d}):'—',cash=v=>typeof v==='number'?'฿'+num(v/1e6,2)+'M':'—';
+let raw=null,rev=null,anchor='',newest='',points=[],busy=false;
+const utc=s=>new Date(s.slice(0,10)+'T12:00:00Z'),iso=d=>d.toISOString().slice(0,10),day=(s,n)=>iso(new Date(+utc(s)+n*86400000)),oldHeader=renderHeaderAndControls,oldCharts=renderCharts;
+function prepare(){
+ let keys=[],grain='day',start=anchor,end=anchor;
+ if(state.granularity==='Day'){grain='hour';keys=Array.from({length:24},(_,h)=>anchor+'T'+String(h).padStart(2,'0'))}
+ else if(state.granularity==='Year'){grain='month';keys=Array.from({length:12},(_,i)=>iso(new Date(Date.UTC(+anchor.slice(0,4),(state.calendarMode==='FY'?3:0)+i,1,12))).slice(0,7))}
+ else{if(state.granularity==='7 Days')start=day(anchor,-6);else{start=anchor.slice(0,7)+'-01';end=iso(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0,12)));if(anchor.slice(0,7)===newest.slice(0,7))end=newest}for(let t=start;t<=end;t=day(t,1))keys.push(t)}
+ let value=(key,p,m,field='actual')=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key)?.[field]??null;
+ const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
+ points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
+ for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
+ let total=value(key,'AY1','site_load_kwh');r.ay1Total=total==null?null:total/1000;return r});
+ state.activeIndex=clampIndex(state.activeIndex,points);state.year=+anchor.slice(0,4);
+}
+getActiveDataset=()=>points;
+renderHeaderAndControls=function(){oldHeader();by('txt-period-label').textContent=anchor.slice(0,state.granularity==='Year'?4:state.granularity==='Month'?7:10);by('live-date').value=anchor;by('txt-updated-badge').textContent=rev?'JSON · '+new Date(rev).toLocaleString(state.lang==='th'?'th-TH':'en-GB',{timeZone:'Asia/Bangkok'}):tr('กำลังโหลดข้อมูล…','Loading data…');by('btn-latest-period').textContent=tr('ล่าสุด','Latest')};
+renderExecutiveSummary=function(){
+ if(!raw)return;let mo=anchor.slice(0,7),r=raw.MONTH.find(r=>r.month===mo&&r.scope===state.scope)||{},closed=r.result_type==='closed',pct=v=>v==null?'—':(v>0?'+':'')+num(v)+'%';
+ by('btn-toggle-period-mode').textContent=mo;by('exec-strip-summary').innerHTML='<div><span class="text-energy-slate text-xs">'+mo+' · '+state.scope+' · '+tr('ไฟซื้อสะสม','Actual grid')+(r.actual_to?' · 1–'+r.actual_to.slice(-2):'')+'</span><div class="font-mono text-xl font-bold">'+num(r.actual_grid_kwh==null?null:r.actual_grid_kwh/1000)+' MWh <span class="text-sm">'+(closed?tr('ปิดเดือน','Closed'):tr('คาดสิ้นเดือน','Forecast'))+' '+num(r.eom_grid_kwh==null?null:r.eom_grid_kwh/1000)+' MWh</span></div><p class="text-xs text-energy-slate">'+tr('สะสมเทียบช่วงเดียวกันเดือนก่อน','Matched MTD change')+' '+pct(r.daily_delta_pct)+' · '+tr('เต็มเดือนเทียบเดือนก่อน','Full month change')+' '+pct(r.eom_grid_delta_pct)+' · '+tr('งบค่าไฟ','Cost budget')+' '+cash(r.budget_thb)+'</p></div><div class="font-mono"><p class="text-xs text-energy-slate">'+tr('ค่าไฟก่อน VAT','Pre-VAT cost')+' · '+(closed?tr('ปิดบิล','Closed'):tr('คาดการณ์','Forecast'))+'</p><b class="text-xl">'+cash(r.eom_cost_thb)+'</b> '+pct(r.eom_cost_delta_pct)+'</div>';
+ by('tou-demand-drawer').style.maxHeight=state.drawerOpen?'900px':'0';by('tou-demand-drawer').style.opacity=state.drawerOpen?'1':'0';by('txt-drawer-btn').textContent=state.drawerOpen?I18N[state.lang].drawerBtnClose:I18N[state.lang].drawerBtnOpen;
+ by('txt-drawer-context').textContent=mo+' · '+state.scope;by('txt-drawer-note').textContent=tr('Actual และ Forecast ตามสถานะในตาราง','Actual and forecast follow table status');
+ let prior=iso(new Date(Date.UTC(+mo.slice(0,4),+mo.slice(5)-2,1,12))).slice(0,7),bill=(m,p,c)=>raw.BILL.find(r=>r.month===m&&r.scope===p&&r.component===c&&['forecast','closed'].includes(r.scenario))||{};
+ by('exec-plant-tbody').innerHTML=getVisiblePlants().map(p=>{let m=raw.MONTH.find(r=>r.month===mo&&r.scope===p)||{},b=bill(mo,p,'demand');return '<tr>'+[p,num(m.actual_grid_kwh==null?null:m.actual_grid_kwh/1000),num(m.eom_grid_kwh==null?null:m.eom_grid_kwh/1000),num(b.billed_kw)+' ('+(b.scenario||'—')+')',pct(m.eom_grid_delta_pct)].map(v=>'<td class="py-2 px-1">'+v+'</td>').join('')+'</tr>'}).join('');
+ by('exec-tou-tbody').innerHTML=['on_peak','off_peak'].map(c=>{let a=bill(prior,state.scope,c),b=bill(mo,state.scope,c);return '<tr>'+[c.replace('_','-'),num(a.energy_kwh==null?null:a.energy_kwh/1000)+' MWh',num(b.energy_kwh==null?null:b.energy_kwh/1000)+' MWh',cash(b.cost_thb)].map(v=>'<td class="py-2 px-1">'+v+'</td>').join('')+'</tr>'}).join('');
+ by('txt-col2-title').textContent='TOU · '+prior+' → '+mo;by('th-vsoct').textContent=tr('เทียบเดือนก่อน','vs prior');by('th-oct-act').textContent=prior;by('th-nov-fc').textContent=mo;
+ by('exec-cost-bridge').textContent=tr('รอผลวิเคราะห์ส่วนต่างที่มีหลักฐาน','Awaiting supported cost attribution');by('txt-bridge-note').textContent='';
+};
+renderCharts=function(){oldCharts();by('txt-active-range-pill').textContent=points[0]?.label+' – '+points.at(-1)?.label};
+renderSelectedTimestampBox=function(){
+ let p=points[clampIndex(state.activeIndex,points)];if(!p)return;by('txt-selected-ts-value').textContent=p.label;by('snap-metrics-list').innerHTML=getVisiblePlants().map(plant=>{let k={AY1:'ay1Grid',RX2:'rx2Grid',RX3:'rx3Grid'}[plant];return '<div class="flex justify-between"><b style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid</b><span>'+num(p[k])+' MWh</span></div>'}).join('')+'<div class="mt-2 border-t border-navy-700 pt-2">Good Pass '+num(p.goodPass,0)+' pcs · Machine '+num(p.machineKwh)+' kWh<br>Temp '+num(p.tempC)+' °C · Solar AY1 '+num(p.solarAY1,0)+' kWh</div>'};
+renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t.aiTitle;by('txt-ai-subtitle').textContent=t.aiSubtitle;by('txt-ai-mode-badge').textContent=state.isLocked?t.modeLocked:t.modeFree;renderSelectedTimestampBox();by('txt-findings-count').textContent='0';by('ai-findings-list').textContent=tr('รอข้อวิเคราะห์ที่มีหลักฐานสำหรับเวลาที่เลือก','Awaiting supported findings for this timestamp')};
+renderAll=function(){if(!raw)return;prepare();renderHeaderAndControls();renderExecutiveSummary();renderCharts();renderAiPanel()};
+function shiftLive(n){let d=utc(anchor);if(state.granularity==='Year')d.setUTCFullYear(d.getUTCFullYear()+n);else if(state.granularity==='Month')d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1,12));else d.setUTCDate(d.getUTCDate()+n*(state.granularity==='7 Days'?7:1));anchor=iso(d);state.activeIndex=99999;state.isLocked=false;renderAll()}
+
+by('live-date').onchange=e=>{if(e.target.value){anchor=e.target.value;state.activeIndex=99999;state.isLocked=false;renderAll()}};
+by('btn-toggle-period-mode').hidden=true;I18N.th.partialMeter='รอข้อมูล';I18N.en.partialMeter='Awaiting data';
+
+// Wrap rendering only; existing dataset, date navigation and chart geometry stay intact.
+const renderExecutiveBeforeStyle=renderExecutiveSummary;
+renderExecutiveSummary=function(){
+ renderExecutiveBeforeStyle();if(!raw)return;
+ const mo=anchor.slice(0,7),r=raw.MONTH.find(x=>x.month===mo&&x.scope===state.scope)||{},closed=r.result_type==='closed';
+ const pc=v=>v==null?'—':(v>0?'+':'')+num(v)+'%',tone=v=>v==null?'':v>0?'watch':v<0?'good':'';
+ const chip=(v,label)=>'<span class="change-chip '+tone(v)+'">'+pc(v)+' '+label+'</span>';
+ const plants=getVisiblePlants().map(p=>{let m=raw.MONTH.find(x=>x.month===mo&&x.scope===p)||{};return '<span class="plant-chip"><i class="plant-dot" style="background:'+PLANT_COLORS[p]+'"></i>'+p+' '+cash(m.eom_cost_thb)+'</span>'}).join('');
+ by('exec-strip-summary').innerHTML='<div class="energy-summary"><span class="period-chip">'+mo+' '+(closed?tr('ปิดเดือน','Closed'):'MTD')+(r.actual_to?' · 1–'+r.actual_to.slice(-2):'')+'</span><span class="kpi-caption">'+tr('ไฟซื้อสะสม:','Actual grid:')+'</span><strong class="kpi-value">'+num(r.actual_grid_kwh==null?null:r.actual_grid_kwh/1000)+' <small style="font-size:.68em">MWh</small></strong><span class="kpi-inline">('+tr('คาดสิ้นเดือน','EOM')+' '+num(r.eom_grid_kwh==null?null:r.eom_grid_kwh/1000)+' MWh)</span>'+chip(r.daily_delta_pct,tr('เทียบช่วงเดียวกันเดือนก่อน','vs matched prior MTD'))+chip(r.eom_grid_delta_pct,tr('เต็มเดือนเทียบเดือนก่อน','EOM vs prior month'))+'</div><div class="summary-cost-line"><span class="kpi-caption">'+tr('ค่าไฟก่อน VAT · คาดสิ้นเดือน:','Pre-VAT EOM cost:')+'</span><strong class="kpi-value">'+cash(r.eom_cost_thb)+'</strong>'+chip(r.eom_cost_delta_pct,tr('เทียบเดือนก่อน','vs prior month'))+plants+'<span class="kpi-caption">'+tr('งบค่าไฟ','Budget')+' '+cash(r.budget_thb)+'</span></div>';
+ by('exec-plant-tbody').querySelectorAll('tr').forEach((row,i)=>{const p=getVisiblePlants()[i];row.cells[0].innerHTML='<i class="plant-dot" style="background:'+PLANT_COLORS[p]+'"></i>'+p;row.cells[2].style.color='#fbbf24'});
+ by('exec-tou-tbody').querySelectorAll('tr').forEach((row,i)=>{row.cells[0].style.color=i===0?'#fbbf24':'#34d399';row.cells[2].style.color=i===0?'#fbbf24':'#34d399'});
+};
+renderSelectedTimestampBox=function(){
+ const p=points[clampIndex(state.activeIndex,points)];if(!p)return;
+ by('txt-selected-ts-label').textContent=tr('ค่าข้อมูล ณ จุดเวลาที่เลือก','SELECTED TIMESTAMP VALUES');by('txt-selected-ts-value').textContent=p.label;
+ by('snap-metrics-list').innerHTML=getVisiblePlants().map(plant=>{const key={AY1:'ay1',RX2:'rx2',RX3:'rx3'}[plant],v=p[key+'Grid'],b=p[key+'Base'],d=v!=null&&b!=null?v-b:null;return '<div class="evidence-row"><strong style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid:</strong><span class="evidence-value">'+num(v)+' MWh'+(d==null?'':'<span class="evidence-delta" style="color:'+(d>0?'#fbbf24':'#34d399')+'">('+(d>0?'+':'')+num(d)+')</span>')+'</span></div>'}).join('')+'<div class="evidence-footer"><span>Temp: <b style="color:#7dd3fc">'+num(p.tempC)+' °C</b></span><span>Solar AY1: <b style="color:#34d399">'+num(p.solarAY1,0)+' kWh</b></span></div><div class="evidence-footer"><span>Good Pass: <b>'+num(p.goodPass,0)+' pcs</b></span><span>'+tr('ไฟเครื่องจักร','Machine')+': <b>'+num(p.machineKwh)+' kWh</b></span></div>';
+};
+const aiBeforeStyle=renderAiPanel;
+renderAiPanel=function(){aiBeforeStyle();by('txt-ai-mode-badge').dataset.locked=String(state.isLocked)};
+const renderExecutiveBeforeDetail=renderExecutiveSummary;
+renderExecutiveSummary=function(){
+ renderExecutiveBeforeDetail();if(!raw)return;
+ const mo=anchor.slice(0,7),prior=iso(new Date(Date.UTC(+mo.slice(0,4),+mo.slice(5)-2,1,12))).slice(0,7),r=raw.MONTH.find(x=>x.month===mo&&x.scope===state.scope)||{};
+ const pct=v=>v==null?'—':(v>0?'+':'')+num(v)+'%',signed=v=>v==null?'—':(v>0?'+':'')+num(v),money=v=>v==null?'—':(v<0?'−':v>0?'+':'')+'฿'+num(Math.abs(v),0),delta=(a,b)=>a!=null&&b!=null?a-b:null;
+ const bill=(m,p,c)=>raw.BILL.find(x=>x.month===m&&x.scope===p&&x.component===c&&['forecast','closed'].includes(x.scenario))||{};
+ const count=(a,b)=>a&&b?Math.round((utc(b)-utc(a))/86400000)+1:null;
+ const n=count(r.compare_from,r.compare_to),pn=count(r.prior_from,r.prior_to),matched=n&&pn&&r.avg_day_kwh!=null&&r.prior_avg_day_kwh!=null?(r.avg_day_kwh*n-r.prior_avg_day_kwh*pn)/1000:null;
+ const full=delta(r.eom_grid_kwh,r.prior_closed_grid_kwh),cost=delta(r.eom_cost_thb,r.prior_closed_cost_thb);
+ const chips=by('exec-strip-summary').querySelectorAll('.change-chip');
+ chips[0].innerHTML=signed(matched)+' MWh / '+pct(r.daily_delta_pct)+' '+tr('เทียบ '+prior+' ช่วงเดียวกัน','vs matched '+prior);
+ chips[1].innerHTML=signed(full==null?null:full/1000)+' MWh / '+pct(r.eom_grid_delta_pct)+' '+tr('สิ้นเดือนเทียบ '+prior,'EOM vs '+prior);
+ chips[2].innerHTML='('+money(cost)+' / '+pct(r.eom_cost_delta_pct)+' '+tr('เทียบ '+prior,'vs '+prior)+')';
+ by('exec-strip-summary').querySelectorAll('.plant-chip').forEach((el,i)=>{let p=getVisiblePlants()[i],m=raw.MONTH.find(x=>x.month===mo&&x.scope===p)||{},d=delta(m.eom_cost_thb,m.prior_closed_cost_thb);el.innerHTML='<i class="plant-dot" style="background:'+PLANT_COLORS[p]+'"></i>'+p+' '+money(d);el.title=tr('ส่วนต่างค่าไฟเทียบเดือนก่อน','Cost difference vs prior month')});
+ const td=(v,style='')=>'<td style="'+style+'">'+v+'</td>';
+ by('th-peak').textContent=tr('Demand ก่อน / นี้ (kW)','Demand prior / current (kW)');by('th-vsoct').textContent=tr('ส่วนต่างค่าไฟ','Cost difference');
+ by('exec-plant-tbody').innerHTML=getVisiblePlants().map(p=>{let m=raw.MONTH.find(x=>x.month===mo&&x.scope===p)||{},a=bill(prior,p,'demand'),b=bill(mo,p,'demand');return '<tr>'+td('<i class="plant-dot" style="background:'+PLANT_COLORS[p]+'"></i>'+p)+td(num(m.actual_grid_kwh==null?null:m.actual_grid_kwh/1000))+td(num(m.eom_grid_kwh==null?null:m.eom_grid_kwh/1000)+' ('+pct(m.eom_grid_delta_pct)+')','color:'+(m.eom_grid_delta_pct>0?'#fbbf24':'#34d399'))+td(num(a.billed_kw,0)+' / '+num(b.billed_kw,0))+td(money(delta(m.eom_cost_thb,m.prior_closed_cost_thb)))+'</tr>'}).join('');
+ by('exec-tou-tbody').innerHTML=['on_peak','off_peak','demand'].map(c=>{let a=bill(prior,state.scope,c),b=bill(mo,state.scope,c),dem=c==='demand',color=c==='on_peak'?'#fbbf24':c==='off_peak'?'#34d399':'#e8eef5';let share=x=>{if(x.energy_share_pct!=null)return x.energy_share_pct;let on=bill(x.month,state.scope,'on_peak').energy_kwh,off=bill(x.month,state.scope,'off_peak').energy_kwh;return on!=null&&off!=null&&on+off>0&&x.energy_kwh!=null?100*x.energy_kwh/(on+off):null};let cell=x=>dem?num(x.billed_kw,0)+' kW':num(x.energy_kwh==null?null:x.energy_kwh/1000)+' ('+num(share(x))+'%)';return '<tr>'+td(dem?'Demand Charge':c==='on_peak'?'On-Peak':'Off-Peak','color:'+color)+td(cell(a))+td(cell(b),'color:'+color)+td(cash(b.cost_thb))+'</tr>'}).join('');
+ by('th-tou-period').textContent=tr('ช่วง TOU · MWh','TOU period · MWh');by('th-oct-act').textContent=prior+' '+tr('จริง','Actual');by('th-nov-fc').textContent=mo+' '+tr(r.result_type==='closed'?'จริง':'คาด',''+(r.result_type==='closed'?'Actual':'Fcst'));
+ const comps=['on_peak','off_peak','demand'].map(c=>({c,d:delta(bill(mo,state.scope,c).cost_thb,bill(prior,state.scope,c).cost_thb)}));let known=comps.every(x=>x.d!=null),rest=known&&cost!=null?cost-comps.reduce((a,x)=>a+x.d,0):null;
+ by('txt-col3-title').textContent=tr('ส่วนต่างค่าไฟตามองค์ประกอบบิล','Cost difference by bill component');by('txt-col3-title').nextElementSibling.textContent=money(cost);
+ by('exec-cost-bridge').innerHTML=comps.concat([{c:'other',d:rest}]).map(x=>'<div class="evidence-row"><span>'+({on_peak:'On-Peak',off_peak:'Off-Peak',demand:'Demand Charge',other:tr('รายการปรับปรุงอื่นสุทธิ','Other net adjustments')})[x.c]+'</span><b style="color:'+(x.d>0?'#fbbf24':x.d<0?'#34d399':'#94a3b8')+'">'+money(x.d)+'</b></div>').join('');
+ by('txt-bridge-note').textContent=tr('เทียบเดือนก่อน · รายการอื่น = ส่วนต่างบิลสุทธิที่เหลือ ยังไม่ใช่การระบุสาเหตุ Volume / TOU Mix','Vs prior month. Other = remaining net bill difference; causal Volume / TOU Mix attribution pending.');
+ by('txt-drawer-context').textContent=mo+' '+(r.result_type==='closed'?tr('ปิดเดือน','Closed'):tr('สะสม + คาดสิ้นเดือน','MTD + EOM forecast'))+' · '+tr('เทียบเดือน','vs')+' '+prior;
+ const plan=by('exec-strip-summary').querySelector('.energy-summary');
+ const badge=document.createElement('span');
+ badge.className='change-chip '+(r.vs_budget_grid_pct>0?'watch':r.vs_budget_grid_pct<0?'good':'');
+ badge.textContent=tr('แผนไฟซื้อ ','Grid plan ')+num(r.budget_grid_kwh==null?null:r.budget_grid_kwh/1000)+' MWh'+(r.vs_budget_grid_kwh==null?'':' ('+signed(r.vs_budget_grid_kwh/1000)+' MWh / '+pct(r.vs_budget_grid_pct)+')');
+ plan.appendChild(badge);
+
+};
+
+const DATA_URL = './data.json';
+const DATA_TABLES = ['MONTH', 'BILL', 'SERIES', 'STATUS', 'FINDINGS'];
+const DATA_KEYS = {
+  MONTH: ['month', 'scope'],
+  BILL: ['month', 'scope', 'scenario', 'component'],
+  SERIES: ['bucket_start', 'grain', 'scope', 'asset_id', 'metric_id'],
+  STATUS: ['source_id', 'scope', 'metric_id']
+};
+let hostMeta = null;
+
+function validateHostData(data) {
+  if (data?.meta?.schema_version !== 'gemini-host/v1' || data.meta.timezone !== 'Asia/Bangkok') {
+    throw new Error('Unsupported JSON schema or timezone');
+  }
+  if (!Number.isFinite(Date.parse(data.meta.generated_at))) {
+    throw new Error('Invalid data generation date');
+  }
+  for (const name of DATA_TABLES) {
+    if (!Array.isArray(data.tables?.[name])) throw new Error('Missing table ' + name);
+    const seen = new Set();
+    for (const row of data.tables[name]) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Invalid row in ' + name);
+      const fields = DATA_KEYS[name];
+      if (!fields) continue;
+      if (fields.some(field => row[field] == null || row[field] === '')) throw new Error('Missing row key in ' + name);
+      const key = JSON.stringify(fields.map(field => row[field]));
+      if (seen.has(key)) throw new Error('Duplicate row key in ' + name);
+      seen.add(key);
+    }
+  }
+  const monthlyFields = ['actual_grid_kwh', 'eom_grid_kwh', 'eom_cost_thb'];
+  for (const row of data.tables.MONTH) {
+    if (!/^\d{4}-\d{2}$/.test(row.month) || !['ALL', 'AY1', 'RX2', 'RX3'].includes(row.scope)) {
+      throw new Error('Invalid month or plant in MONTH');
+    }
+    for (const field of monthlyFields) {
+      if (row[field] != null && (typeof row[field] !== 'number' || !Number.isFinite(row[field]))) {
+        throw new Error('Invalid number in MONTH');
+      }
+    }
+  }
+  for (const row of data.tables.SERIES) {
+    if (!['15min', 'hour', 'day', 'month'].includes(row.grain) || !Number.isFinite(Date.parse(row.bucket_start))) {
+      throw new Error('Invalid time key in SERIES');
+    }
+    for (const field of ['actual', 'baseline', 'delta', 'delta_pct']) {
+      if (row[field] != null && (typeof row[field] !== 'number' || !Number.isFinite(row[field]))) {
+        throw new Error('Invalid number in SERIES');
+      }
+    }
+  }
+  const dailyGrid = data.tables.SERIES.filter(row => row.grain === 'day' && row.metric_id === 'grid_kwh' && row.asset_id === 'SITE' && row.actual != null);
+  if (!dailyGrid.length) throw new Error('No daily grid actuals');
+  return dailyGrid.map(row => row.bucket_start.slice(0, 10)).sort().at(-1);
+}
+
+function updateHostStatus() {
+  const label = tr('ข้อมูล Grid ถึง ', 'Grid actuals through ') + hostMeta.latest_grid_actual_day;
+  by('txt-updated-badge').textContent = label;
+  by('txt-updated-badge').title = tr('สร้าง JSON ', 'JSON generated ') + new Date(hostMeta.generated_at).toLocaleString(state.lang === 'th' ? 'th-TH' : 'en-GB', { timeZone: 'Asia/Bangkok' });
+}
+
+const headerBeforeHost = renderHeaderAndControls;
+renderHeaderAndControls = function () {
+  headerBeforeHost();
+  if (hostMeta) updateHostStatus();
+};
+
+function showLoadError() {
+  const status = by('live-status');
+  status.textContent = raw
+    ? tr('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลชุดที่โหลดสำเร็จล่าสุด ', 'Refresh failed. Showing the last successfully loaded data. ')
+    : tr('โหลด data.json ไม่สำเร็จ กรุณาเปิดผ่าน URL ของเว็บและตรวจไฟล์ข้อมูล ', 'Unable to load data.json. Open the hosted URL and check the data file. ');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = tr('ลองอีกครั้ง', 'Retry');
+  retry.className = 'underline';
+  retry.addEventListener('click', loadLive);
+  status.appendChild(retry);
+}
+
+async function loadLive() {
+  if (busy) return;
+  busy = true;
+  by('live-status').textContent = tr('กำลังโหลดข้อมูล…', 'Loading data…');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  const previous = { raw, rev, hostMeta, newest, anchor, points, activeIndex: state.activeIndex };
+  try {
+    const response = await fetch(DATA_URL, { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    const latest = validateHostData(data);
+    const firstLoad = raw === null;
+    raw = data.tables;
+    rev = data.meta.generated_at;
+    hostMeta = { ...data.meta, latest_grid_actual_day: latest };
+    newest = latest;
+    anchor = anchor || newest;
+    if (firstLoad) state.activeIndex = 99999;
+    renderAll();
+    updateHostStatus();
+    by('live-status').textContent = '';
+  } catch (error) {
+    raw = previous.raw;
+    rev = previous.rev;
+    hostMeta = previous.hostMeta;
+    newest = previous.newest;
+    anchor = previous.anchor;
+    points = previous.points;
+    state.activeIndex = previous.activeIndex;
+    console.error('Dashboard data load failed', error);
+    showLoadError();
+  } finally {
+    clearTimeout(timeout);
+    busy = false;
+  }
+}
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindGlobalEvents();
+      loadLive();setInterval(loadLive,300000);
+    });
+  </script>
+</body>
+</html>
