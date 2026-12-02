@@ -128,8 +128,26 @@ html,body{background:#0b1423;color:#e8eef5}
 #ai-findings-list{font-size:12px;line-height:1.7;color:#94a3b8}
 #live-status:empty{display:none}
 @media(max-width:700px){#exec-summary-card{padding:12px}.kpi-value{font-size:23px}.summary-cost-line .kpi-value{font-size:23px}.energy-summary{gap:6px 9px}}
-</style><style>[hidden]{display:none!important}input[type=date]{color-scheme:dark}</style></head>
+</style><style>[hidden]{display:none!important}input[type=date]{color-scheme:dark}</style><style>
+#holt-menu{position:fixed;z-index:70;inset:0 auto 0 0;width:min(290px,88vw);background:#0b1423;border-right:1px solid #1e2e4a;padding:18px;box-shadow:0 8px 28px #0008}
+#holt-menu button,#holt-menu-toggle{border:1px solid #1e2e4a;border-radius:8px;padding:5px 10px}
+#holt-menu nav{display:grid;gap:10px;margin-top:18px}
+#holt-menu nav button{text-align:left;background:#102036}
+#holt-menu button:focus-visible,#holt-menu-toggle:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+#holt-menu-note{font-size:12px;color:#94a3b8;margin-top:8px}
+.holt-finding{background:#102036;border:1px solid #1e2e4a;border-radius:8px;padding:9px}
+.holt-finding summary{color:#e8eef5;cursor:pointer;font-weight:600}
+.holt-finding p{margin-top:5px}
+</style></head>
 <body class="bg-navy-950 text-[#E8EEF5] min-h-screen">
+  <aside id="holt-menu" hidden aria-labelledby="holt-menu-title">
+    <div style="display:flex;justify-content:space-between;align-items:center"><strong id="holt-menu-title">HOLT Energy Monitor</strong><button type="button" id="holt-menu-close" aria-label="Close menu">×</button></div>
+    <nav aria-label="Dashboard menu">
+      <button type="button" id="holt-menu-dashboard">แดชบอร์ด</button>
+      <button type="button" id="holt-menu-report" aria-controls="holt-menu-note" aria-expanded="false">สร้างการ์ดรายงาน</button>
+    </nav>
+    <p id="holt-menu-note" hidden role="status"></p>
+  </aside>
   <!-- Main Dashboard Container -->
   <div id="app-root" class="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 pb-4 space-y-2.5">
 
@@ -138,6 +156,7 @@ html,body{background:#0b1423;color:#e8eef5}
       <div class="bg-navy-900/95 border border-navy-700 rounded-xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg shadow-black/30">
         <!-- Brand Identity -->
         <div class="flex items-center gap-2.5 min-w-0">
+          <button id="holt-menu-toggle" type="button" aria-controls="holt-menu" aria-expanded="false" aria-label="เปิดเมนู / Open menu">☰</button>
           <div class="w-9 h-9 rounded-lg bg-[#102836] border border-plant-ay1/40 flex items-center justify-center font-mono font-extrabold text-xs tracking-wider text-plant-ay1 shrink-0">
             HOLT
           </div>
@@ -1436,10 +1455,10 @@ html,body{background:#0b1423;color:#e8eef5}
       });
 
       document.getElementById('btn-latest-period').addEventListener('click', () => {
-        anchor=newest;
+        anchor='';
         state.granularity = 'Month';
         state.activeIndex = 99999;
-        renderAll();
+        loadLive();
       });
 
       document.getElementById('btn-toggle-period-mode').addEventListener('click', () => {
@@ -1499,7 +1518,7 @@ function prepare(){
  let keys=[],grain='day',start=anchor,end=anchor;
  if(state.granularity==='Day'){grain='hour';keys=Array.from({length:24},(_,h)=>anchor+'T'+String(h).padStart(2,'0'))}
  else if(state.granularity==='Year'){grain='month';keys=Array.from({length:12},(_,i)=>iso(new Date(Date.UTC(+anchor.slice(0,4),(state.calendarMode==='FY'?3:0)+i,1,12))).slice(0,7))}
- else{if(state.granularity==='7 Days')start=day(anchor,-6);else{start=anchor.slice(0,7)+'-01';end=iso(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0,12)));if(anchor.slice(0,7)===newest.slice(0,7))end=newest}for(let t=start;t<=end;t=day(t,1))keys.push(t)}
+ else{if(state.granularity==='7 Days')start=[day(anchor,-6),anchor.slice(0,7)+'-01'].sort().at(-1);else{start=anchor.slice(0,7)+'-01';end=iso(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0,12)));if(detailThrough?.startsWith(anchor.slice(0,7)))end=detailThrough;else if(!splitManifest&&anchor.slice(0,7)===newest.slice(0,7))end=newest}for(let t=start;t<=end;t=day(t,1))keys.push(t)}
  let value=(key,p,m,field='actual')=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key)?.[field]??null;
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
@@ -1591,7 +1610,7 @@ const DATA_KEYS = {
 };
 let hostMeta = null;
 
-function validateHostData(data) {
+function validateHostData(data, split = false) {
   if (data?.meta?.schema_version !== 'gemini-host/v1' || data.meta.timezone !== 'Asia/Bangkok') {
     throw new Error('Unsupported JSON schema or timezone');
   }
@@ -1633,6 +1652,7 @@ function validateHostData(data) {
     }
   }
   const dailyGrid = data.tables.SERIES.filter(row => row.grain === 'day' && row.metric_id === 'grid_kwh' && row.asset_id === 'SITE' && row.actual != null);
+  if (split) return data.meta.latest_grid_actual_day;
   if (!dailyGrid.length) throw new Error('No daily grid actuals');
   return dailyGrid.map(row => row.bucket_start.slice(0, 10)).sort().at(-1);
 }
@@ -1670,10 +1690,11 @@ async function loadLive() {
   const timeout = setTimeout(() => controller.abort(), 15000);
   const previous = { raw, rev, hostMeta, newest, anchor, points, activeIndex: state.activeIndex };
   try {
-    const response = await fetch(DATA_URL, { cache: 'no-store', signal: controller.signal });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
-    const latest = validateHostData(data);
+    const { data, manifest, selection } = await loadDashboardData(controller.signal);
+    const latest = validateHostData(data, Boolean(manifest));
+    splitManifest = manifest;
+    detailThrough = data.detailThrough;
+    loadedSelection = selection;
     const firstLoad = raw === null;
     raw = data.tables;
     rev = data.meta.generated_at;
@@ -1683,7 +1704,7 @@ async function loadLive() {
     if (firstLoad) state.activeIndex = 99999;
     renderAll();
     updateHostStatus();
-    by('live-status').textContent = '';
+    by('live-status').textContent = data.monthUnavailable ? tr('ยังไม่มีข้อมูลสำหรับเดือนนี้','No data for this month yet') : '';
   } catch (error) {
     raw = previous.raw;
     rev = previous.rev;
@@ -1697,11 +1718,131 @@ async function loadLive() {
   } finally {
     clearTimeout(timeout);
     busy = false;
+    if (pendingRender) { pendingRender=false; queueMicrotask(renderAll); }
   }
+}
+
+
+let splitManifest = null, loadedSelection = '', pendingRender = false, detailThrough = null;
+const dashboardRender = renderAll;
+const fallbackFindings = [{"finding_id": "NOV-TOU", "period": "2026-11", "scope": "ALL", "title_th": "ทดลองย้ายโหลดที่เลื่อนได้ออกจาก On-Peak", "title_en": "Pilot shifting flexible load off-peak", "evidence_th": "บิล 3 โรงงานมี On-Peak 3,357.17 MWh ส่วนต่างอัตรา 1.5802 บาท/kWh", "evidence_en": "Three invoices show 3,357.17 MWh on-peak with a THB 1.5802/kWh rate spread.", "action_th": "ให้แต่ละโรงงานเลือกกิจกรรมที่เลื่อนเวลาได้ ทดลองย้าย 1% ของ On-Peak ศักยภาพประมาณ 53,050 บาท/เดือนจากค่าไฟพลังงาน ก่อนผลกระทบอื่น วัด kWh และ Good Pass เทียบวันและกะที่ใกล้กัน", "action_en": "Pilot shifting 1% of on-peak energy. Illustrative energy-charge benefit: THB 53,050/month before other effects. Compare matched shifts and Good Pass.", "source": "BILL / 2026-11 / ALL / closed"}, {"finding_id": "NOV-DEMAND", "period": "2026-11", "scope": "AY1", "title_th": "ลดการเดินโหลดพร้อมกันที่ AY1", "title_en": "Stagger coincident loading at AY1", "evidence_th": "Load Profile 5 พ.ย. 15:00–16:00 ใช้ 6,858.09 kWh และบิลคิด Demand 7,026 kW", "evidence_en": "Load Profile on 5 Nov, 15:00–16:00, shows 6,858.09 kWh. Billed demand was 7,026 kW.", "action_th": "เปิด Load Profile 15 นาทีเทียบเวลาเริ่มเครื่องและรอบงาน ทดลองสลับเวลาเริ่มอุปกรณ์ ถ้าลด Demand ที่คิดเงินจริงได้ 100 kW ผลประมาณ 13,293 บาทต่อรอบบิล", "action_en": "Match 15-minute intervals to equipment start logs and stagger starts. A confirmed 100 kW reduction in billed demand would save about THB 13,293 per billing cycle.", "source": "SERIES / 2026-11-05 15:00 / AY1 + BILL / demand"}, {"finding_id": "NOV-SOLAR", "period": "2026-11", "scope": "AY1", "title_th": "จัดงานที่เลื่อนได้ให้ตรงช่วง Solar และวัดไฟซื้อควบคู่ผลผลิต", "title_en": "Align flexible work with solar and measure grid per Good Pass", "evidence_th": "AY1 ผลิต Solar 306.62 MWh และ Good Pass 1,424,725 ชิ้น วันที่ 27 พ.ย. Solar รายชั่วโมงสูงสุดช่วง 12:00–13:00 ที่ 1,600 kWh", "evidence_en": "AY1 generated 306.62 MWh and recorded 1,424,725 Good Pass pieces. On 27 Nov the highest solar hour was 12:00–13:00 at 1,600 kWh.", "action_th": "เทียบ Solar, Grid และ Good Pass ในวันที่ผลผลิตใกล้กัน ตรวจว่ามีไฟส่งออกหรือโหลดที่ย้ายแล้วลดไฟซื้อได้จริงก่อนทดลองย้ายงานช่วงกลางวัน วัด kWh ซื้อ/Good Pass และ Demand ควบคู่กัน", "action_en": "Match days with similar output and check export or demonstrable import reduction before shifting flexible work to midday. Track purchased kWh per Good Pass and billed demand.", "source": "SERIES / solar_kwh, grid_kwh, good_pass_pcs / AY1"}];
+function activeSelection(manifest) {
+  return state.granularity === 'Year' ? 'year' : (anchor || manifest.latest_grid_actual_day).slice(0,7);
+}
+async function fetchDataset(path, signal) {
+  const response = await fetch(path, { cache:'no-store', signal });
+  if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status + ' / ' + path), {status:response.status});
+  return response.json();
+}
+async function loadDashboardData(signal) {
+  try {
+    const manifest = await fetchDataset('./index.json', signal);
+    if (manifest.schema_version !== 'holt-months/v1' ||
+        !manifest.months || typeof manifest.months !== 'object') throw new Error('Invalid month index');
+    const summary = await fetchDataset('./summary.json', signal);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(summary.meta?.latest_grid_actual_day)) throw new Error('Invalid summary cutoff');
+    const monthCache = new Map();
+    async function readMonth(month) {
+      if (!monthCache.has(month)) {
+        const path = manifest.months[month];
+        if (!path) return null;
+        if (path !== 'data-' + month + '.json') throw new Error('Invalid monthly path');
+        monthCache.set(month, fetchDataset('./' + path, signal).then(detail => {
+          if (detail.meta?.period !== month || !Array.isArray(detail.tables?.SERIES) ||
+              detail.tables.SERIES.some(r => !r.bucket_start.startsWith(month) || r.grain === 'month')) throw new Error('Invalid month detail');
+          return detail;
+        }).catch(error => { if (error.status === 404) return null; throw error; }));
+      }
+      return monthCache.get(month);
+    }
+    let latest = summary.meta.latest_grid_actual_day;
+    if (state.granularity !== 'Year') {
+      const current = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).format(new Date());
+      const candidates = Object.keys(manifest.months).filter(m=>m>=latest.slice(0,7)&&m<=current).sort().reverse();
+      for (const month of candidates) {
+        const candidate = await readMonth(month);
+        const grid = (candidate?.tables.SERIES ?? []).filter(r=>r.grain==='day'&&r.metric_id==='grid_kwh'&&r.scope==='ALL'&&r.asset_id==='SITE'&&r.actual!=null).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
+        if (grid && grid>latest) latest=grid;
+        if (grid || month===latest.slice(0,7)) break;
+      }
+    }
+    const meta = {...summary.meta, latest_grid_actual_day:latest};
+    const selection = activeSelection(meta);
+    const detail = selection==='year' ? null : await readMonth(selection);
+    const rows=detail?.tables.SERIES ?? [];
+    const months=[...summary.tables.MONTH];
+    for (const scope of ['ALL','AY1','RX2','RX3']) {
+      if (months.some(r=>r.month===selection&&r.scope===scope)) continue;
+      const template=detail?.tables.MONTH?.find(r=>r.month===selection&&r.scope===scope);
+      const grid=rows.filter(r=>r.grain==='day'&&r.metric_id==='grid_kwh'&&r.scope===scope&&r.asset_id==='SITE'&&r.actual!=null);
+      if (!template && !grid.length) continue;
+      const dates=grid.map(r=>r.bucket_start.slice(0,10)).sort();
+      const actual=grid.length ? grid.reduce((sum,r)=>sum+r.actual,0) : null;
+      months.push({...template,month:selection,scope,result_type:template?.result_type??'mtd',actual_to:dates.at(-1)??null,actual_grid_kwh:actual,avg_day_kwh:grid.length?actual/grid.length:null,compare_from:dates[0]??null,compare_to:dates.at(-1)??null,prior_avg_day_kwh:null,prior_from:null,prior_to:null,daily_delta_pct:null});
+    }
+    const bill=summary.tables.BILL.some(r=>r.month===selection&&r.scenario==='closed') ? summary.tables.BILL : [...summary.tables.BILL,...(detail?.tables.BILL??[])];
+    const data={meta,tables:{...summary.tables,MONTH:months,BILL:bill,SERIES:[...summary.tables.SERIES,...rows]}};
+    validateHostData(data,true);
+    data.detailThrough=(detail?.tables.SERIES ?? []).filter(r=>r.actual!=null).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
+    data.monthUnavailable=selection!=='year'&&!detail;
+    return {data,manifest:{...manifest,latest_grid_actual_day:latest},selection};
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.warn('Using legacy dataset',error);
+    return {data:await fetchDataset(DATA_URL,signal),manifest:null,selection:''};
+  }
+}
+renderAll = function() {
+  if (splitManifest && loadedSelection !== activeSelection(splitManifest)) {
+    if (busy) pendingRender = true;
+    else loadLive();
+    return;
+  }
+  dashboardRender();
+};
+const renderAiWithStyle = renderAiPanel;
+renderAiPanel = function() {
+  renderAiWithStyle();
+  if (!raw) return;
+  const source = raw.FINDINGS?.length ? raw.FINDINGS : fallbackFindings;
+  const rows = source.filter(r => r.period===anchor.slice(0,7) && (state.scope==='ALL'||r.scope===state.scope||r.scope==='ALL'));
+  if (!rows.length) return;
+  const lang = state.lang === 'th' ? 'th' : 'en';
+  const host = by('ai-findings-list');
+  host.replaceChildren();
+  by('txt-findings-header').textContent=tr('โอกาสลดต้นทุนพลังงาน','Energy cost opportunities');
+  by('txt-findings-count').textContent=String(rows.length);
+  for (const row of rows) {
+    const item=document.createElement('details'); item.className='holt-finding';
+    const title=document.createElement('summary'); title.textContent=row['title_'+lang]; item.append(title);
+    for (const value of [row['evidence_'+lang],row['action_'+lang],tr('แหล่งข้อมูล ','Source ')+row.source]) {
+      const p=document.createElement('p'); p.textContent=value; item.append(p);
+    }
+    host.append(item);
+  }
+};
+function bindHoltMenu() {
+  const menu=by('holt-menu'), toggle=by('holt-menu-toggle'), close=by('holt-menu-close');
+  const report=by('holt-menu-report'), note=by('holt-menu-note');
+  const setOpen=(open)=>{
+    menu.hidden=!open; toggle.setAttribute('aria-expanded',String(open));
+    if(open){by('holt-menu-dashboard').textContent=tr('แดชบอร์ด','Dashboard');report.textContent=tr('สร้างการ์ดรายงาน','Create report card');close.focus()}
+    else toggle.focus();
+  };
+  toggle.onclick=()=>setOpen(menu.hidden);
+  close.onclick=by('holt-menu-dashboard').onclick=()=>setOpen(false);
+  report.onclick=()=>{
+    note.hidden=!note.hidden;
+    report.setAttribute('aria-expanded',String(!note.hidden));
+    note.textContent=tr('เตรียมไว้สำหรับสร้างการ์ดรายงาน','Report-card generation is planned.');
+  };
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)setOpen(false)});
+  document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target))setOpen(false)});
 }
 
     window.addEventListener('DOMContentLoaded', () => {
       bindGlobalEvents();
+      bindHoltMenu();
       loadLive();setInterval(loadLive,300000);
     });
   </script>
