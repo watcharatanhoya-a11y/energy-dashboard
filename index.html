@@ -1700,7 +1700,7 @@ async function loadLive() {
     rev = data.meta.generated_at;
     hostMeta = { ...data.meta, latest_grid_actual_day: latest };
     newest = latest;
-    anchor = anchor || newest;
+    anchor = anchor || data.meta.latest_available_day || newest;
     if (firstLoad) state.activeIndex = 99999;
     renderAll();
     updateHostStatus();
@@ -1727,7 +1727,7 @@ let splitManifest = null, loadedSelection = '', pendingRender = false, detailThr
 const dashboardRender = renderAll;
 const fallbackFindings = [{"finding_id": "NOV-TOU", "period": "2026-11", "scope": "ALL", "title_th": "ทดลองย้ายโหลดที่เลื่อนได้ออกจาก On-Peak", "title_en": "Pilot shifting flexible load off-peak", "evidence_th": "บิล 3 โรงงานมี On-Peak 3,357.17 MWh ส่วนต่างอัตรา 1.5802 บาท/kWh", "evidence_en": "Three invoices show 3,357.17 MWh on-peak with a THB 1.5802/kWh rate spread.", "action_th": "ให้แต่ละโรงงานเลือกกิจกรรมที่เลื่อนเวลาได้ ทดลองย้าย 1% ของ On-Peak ศักยภาพประมาณ 53,050 บาท/เดือนจากค่าไฟพลังงาน ก่อนผลกระทบอื่น วัด kWh และ Good Pass เทียบวันและกะที่ใกล้กัน", "action_en": "Pilot shifting 1% of on-peak energy. Illustrative energy-charge benefit: THB 53,050/month before other effects. Compare matched shifts and Good Pass.", "source": "BILL / 2026-11 / ALL / closed"}, {"finding_id": "NOV-DEMAND", "period": "2026-11", "scope": "AY1", "title_th": "ลดการเดินโหลดพร้อมกันที่ AY1", "title_en": "Stagger coincident loading at AY1", "evidence_th": "Load Profile 5 พ.ย. 15:00–16:00 ใช้ 6,858.09 kWh และบิลคิด Demand 7,026 kW", "evidence_en": "Load Profile on 5 Nov, 15:00–16:00, shows 6,858.09 kWh. Billed demand was 7,026 kW.", "action_th": "เปิด Load Profile 15 นาทีเทียบเวลาเริ่มเครื่องและรอบงาน ทดลองสลับเวลาเริ่มอุปกรณ์ ถ้าลด Demand ที่คิดเงินจริงได้ 100 kW ผลประมาณ 13,293 บาทต่อรอบบิล", "action_en": "Match 15-minute intervals to equipment start logs and stagger starts. A confirmed 100 kW reduction in billed demand would save about THB 13,293 per billing cycle.", "source": "SERIES / 2026-11-05 15:00 / AY1 + BILL / demand"}, {"finding_id": "NOV-SOLAR", "period": "2026-11", "scope": "AY1", "title_th": "จัดงานที่เลื่อนได้ให้ตรงช่วง Solar และวัดไฟซื้อควบคู่ผลผลิต", "title_en": "Align flexible work with solar and measure grid per Good Pass", "evidence_th": "AY1 ผลิต Solar 306.62 MWh และ Good Pass 1,424,725 ชิ้น วันที่ 27 พ.ย. Solar รายชั่วโมงสูงสุดช่วง 12:00–13:00 ที่ 1,600 kWh", "evidence_en": "AY1 generated 306.62 MWh and recorded 1,424,725 Good Pass pieces. On 27 Nov the highest solar hour was 12:00–13:00 at 1,600 kWh.", "action_th": "เทียบ Solar, Grid และ Good Pass ในวันที่ผลผลิตใกล้กัน ตรวจว่ามีไฟส่งออกหรือโหลดที่ย้ายแล้วลดไฟซื้อได้จริงก่อนทดลองย้ายงานช่วงกลางวัน วัด kWh ซื้อ/Good Pass และ Demand ควบคู่กัน", "action_en": "Match days with similar output and check export or demonstrable import reduction before shifting flexible work to midday. Track purchased kWh per Good Pass and billed demand.", "source": "SERIES / solar_kwh, grid_kwh, good_pass_pcs / AY1"}];
 function activeSelection(manifest) {
-  return state.granularity === 'Year' ? 'year' : (anchor || manifest.latest_grid_actual_day).slice(0,7);
+  return state.granularity === 'Year' ? 'year' : (anchor || manifest.latest_available_day || manifest.latest_grid_actual_day).slice(0,7);
 }
 async function fetchDataset(path, signal) {
   const response = await fetch(path, { cache:'no-store', signal });
@@ -1755,18 +1755,20 @@ async function loadDashboardData(signal) {
       }
       return monthCache.get(month);
     }
-    let latest = summary.meta.latest_grid_actual_day;
+    let latest = summary.meta.latest_grid_actual_day; let available = latest;
     if (state.granularity !== 'Year') {
       const current = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).format(new Date());
       const candidates = Object.keys(manifest.months).filter(m=>m>=latest.slice(0,7)&&m<=current).sort().reverse();
       for (const month of candidates) {
         const candidate = await readMonth(month);
+        const observed = (candidate?.tables.SERIES ?? []).filter(r=>r.actual!=null).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
+        if(observed && observed>available) available=observed;
         const grid = (candidate?.tables.SERIES ?? []).filter(r=>r.grain==='day'&&r.metric_id==='grid_kwh'&&r.scope==='ALL'&&r.asset_id==='SITE'&&r.actual!=null).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
         if (grid && grid>latest) latest=grid;
         if (grid || month===latest.slice(0,7)) break;
       }
     }
-    const meta = {...summary.meta, latest_grid_actual_day:latest};
+    const meta = {...summary.meta, latest_grid_actual_day:latest,latest_available_day:available};
     const selection = activeSelection(meta);
     const detail = selection==='year' ? null : await readMonth(selection);
     const rows=detail?.tables.SERIES ?? [];
@@ -1785,7 +1787,7 @@ async function loadDashboardData(signal) {
     validateHostData(data,true);
     data.detailThrough=(detail?.tables.SERIES ?? []).filter(r=>r.actual!=null).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
     data.monthUnavailable=selection!=='year'&&!detail;
-    return {data,manifest:{...manifest,latest_grid_actual_day:latest},selection};
+    return {data,manifest:{...manifest,latest_grid_actual_day:latest,latest_available_day:available},selection};
   } catch (error) {
     if (signal.aborted) throw error;
     console.warn('Using legacy dataset',error);
@@ -1848,3 +1850,4 @@ function bindHoltMenu() {
   </script>
 </body>
 </html>
+
