@@ -23,6 +23,7 @@ jobs:
       - name: Run Python script to fetch JSON
         env:
           GDRIVE_FILE_ID: ${{ secrets.GDRIVE_FILE_ID }}
+          GDRIVE_SUMMARY_FILE_ID: ${{ secrets.GDRIVE_SUMMARY_FILE_ID }}
         run: python fetch_data.py
 
       - name: Commit and push updated JSON
