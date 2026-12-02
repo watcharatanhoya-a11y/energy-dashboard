@@ -29,5 +29,5 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add data.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update data.json" && git push)
+          git add data-*.json index.json summary.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update JSON files" && git push)
