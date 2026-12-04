@@ -3280,6 +3280,62 @@
         "baseline": null,
         "delta": null,
         "delta_pct": null
+      },
+      {
+        "bucket_start": "2026-12-03T00:00:00+07:00",
+        "scope": "AY1",
+        "metric_id": "good_pass_pcs",
+        "asset_id": "SITE",
+        "grain": "day",
+        "bucket_end": "2026-12-04T00:00:00+07:00",
+        "actual": 52828,
+        "source_id": "HOLT Rx Daily result 202612 / GOOD PASS FACTORY",
+        "quality": "complete",
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null
+      },
+      {
+        "bucket_start": "2026-12-03T00:00:00+07:00",
+        "scope": "RX2",
+        "metric_id": "good_pass_pcs",
+        "asset_id": "SITE",
+        "grain": "day",
+        "bucket_end": "2026-12-04T00:00:00+07:00",
+        "actual": 30136,
+        "source_id": "HOLT Rx Daily result 202612 / GOOD PASS FACTORY",
+        "quality": "complete",
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null
+      },
+      {
+        "bucket_start": "2026-12-03T00:00:00+07:00",
+        "scope": "RX3",
+        "metric_id": "good_pass_pcs",
+        "asset_id": "SITE",
+        "grain": "day",
+        "bucket_end": "2026-12-04T00:00:00+07:00",
+        "actual": 27141,
+        "source_id": "HOLT Rx Daily result 202612 / GOOD PASS FACTORY",
+        "quality": "complete",
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null
+      },
+      {
+        "bucket_start": "2026-12-03T00:00:00+07:00",
+        "scope": "ALL",
+        "metric_id": "good_pass_pcs",
+        "asset_id": "SITE",
+        "grain": "day",
+        "bucket_end": "2026-12-04T00:00:00+07:00",
+        "actual": 110105,
+        "source_id": "HOLT Rx Daily result 202612 / GOOD PASS FACTORY",
+        "quality": "complete",
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null
       }
     ],
     "MONTH": [
