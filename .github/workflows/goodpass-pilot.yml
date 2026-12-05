@@ -1,0 +1,25 @@
+name: Good Pass pilot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: goodpass-pilot
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || vars.GOODPASS_PILOT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install openpyxl google-api-python-client google-auth
+      - run: python pilot/goodpass/run_pilot.py
+        env:
+          GOODPASS_SOURCE_FOLDER: ${{ secrets.GOODPASS_SOURCE_FOLDER }}
+          GOODPASS_PILOT_FOLDER: ${{ secrets.GOODPASS_PILOT_FOLDER }}
+          GOOGLE_PILOT_CREDENTIALS: ${{ secrets.GOOGLE_PILOT_CREDENTIALS }}
