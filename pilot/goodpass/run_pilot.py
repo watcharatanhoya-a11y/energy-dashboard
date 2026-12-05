@@ -1,0 +1,56 @@
+import hashlib
+import io
+import json
+import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from google.oauth2.service_account import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaIoBaseUpload
+from goodpass import extract
+
+source = os.environ['GOODPASS_SOURCE_FOLDER']
+target = os.environ['GOODPASS_PILOT_FOLDER']
+if source == target or not source or not target:
+    raise ValueError('Check source and pilot folder configuration')
+credentials = Credentials.from_service_account_info(
+    json.loads(os.environ['GOOGLE_PILOT_CREDENTIALS']), scopes=['https://www.googleapis.com/auth/drive'])
+files = build('drive', 'v3', credentials=credentials).files()
+period = datetime.now(ZoneInfo('Asia/Bangkok')).strftime('%Y-%m')
+
+def lookup(folder, name):
+    query = f"'{folder}' in parents and name='{name}' and trashed=false"
+    result = files.list(q=query, fields='nextPageToken,files(id,md5Checksum)').execute()
+    matches = result['files']
+    if len(matches) > 1 or result.get('nextPageToken'):
+        raise ValueError('Ambiguous Drive filename')
+    return matches[0] if matches else None
+
+src = lookup(source, 'HOLT Rx Daily result ' + period.replace('-', '') + '.xlsx')
+if src:
+    name = f'good-pass-{period}.json'
+    dst = lookup(target, name)
+    raw = files.get_media(fileId=src['id']).execute()
+    if hashlib.md5(raw).hexdigest() != src['md5Checksum']:
+        raise RuntimeError('Source changed during read')
+    data = extract(io.BytesIO(raw), period)
+    body = json.dumps(data, indent=2).encode()
+    if dst:
+        previous = json.loads(files.get_media(fileId=dst['id']).execute())
+        for day, values in previous['daily'].items():
+            for plant, value in values.items():
+                if value is not None and data['daily'].get(day, {}).get(plant) is None:
+                    raise ValueError('Incomplete replacement workbook')
+    if dst and dst['md5Checksum'] == hashlib.md5(body).hexdigest():
+        print(f'{period}: unchanged, skipped write')
+    else:
+        media = MediaIoBaseUpload(io.BytesIO(body), mimetype='application/json')
+        if dst:
+            saved = files.update(fileId=dst['id'], media_body=media).execute()
+        else:
+            saved = files.create(body={'name':name,'parents':[target]}, media_body=media).execute()
+        if files.get_media(fileId=saved['id']).execute() != body:
+            raise RuntimeError('Destination verification failed')
+        print(f'{period}: write verified')
+else:
+    print(f'{period}: waiting for workbook')
