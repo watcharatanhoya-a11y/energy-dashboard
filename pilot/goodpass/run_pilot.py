@@ -10,14 +10,22 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseUpload
 from goodpass import extract
 
-source = os.environ['GOODPASS_SOURCE_FOLDER']
-target = os.environ['GOODPASS_PILOT_FOLDER']
-if source == target or not source or not target:
-    raise ValueError('Check source and pilot folder configuration')
 credentials = Credentials.from_service_account_info(
     json.loads(os.environ['GOOGLE_PILOT_CREDENTIALS']), scopes=['https://www.googleapis.com/auth/drive'])
 files = build('drive', 'v3', credentials=credentials).files()
 
+
+def select_folder(setting, name):
+    configured = os.environ.get(setting)
+    if configured:
+        return configured
+    query = f"trashed=false and mimeType='application/vnd.google-apps.folder' and name='{name}'"
+    page = files.list(q=query, fields='nextPageToken,files(id)').execute()
+    candidates = page['files']
+    if page.get('nextPageToken') or len(candidates) != 1:
+        raise ValueError(f'Cannot select unique shared folder: {name}')
+    folder = candidates[0]['id']
+    return folder
 
 def lookup(folder, name):
     query = f"'{folder}' in parents and name='{name}' and trashed=false"
@@ -69,6 +77,10 @@ def source_months():
         if not token:
             return months
 
+source = select_folder('GOODPASS_SOURCE_FOLDER', 'RX Production output')
+target = select_folder('GOODPASS_PILOT_FOLDER', 'Good Pass Pilot')
+if source == target:
+    raise ValueError('Source and pilot folders must differ')
 months = source_months()
 current = datetime.now(ZoneInfo('Asia/Bangkok')).strftime('%Y-%m')
 if current not in months:
