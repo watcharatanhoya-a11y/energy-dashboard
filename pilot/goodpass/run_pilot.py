@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from google.oauth2.service_account import Credentials
@@ -16,7 +17,7 @@ if source == target or not source or not target:
 credentials = Credentials.from_service_account_info(
     json.loads(os.environ['GOOGLE_PILOT_CREDENTIALS']), scopes=['https://www.googleapis.com/auth/drive'])
 files = build('drive', 'v3', credentials=credentials).files()
-period = datetime.now(ZoneInfo('Asia/Bangkok')).strftime('%Y-%m')
+
 
 def lookup(folder, name):
     query = f"'{folder}' in parents and name='{name}' and trashed=false"
@@ -26,8 +27,7 @@ def lookup(folder, name):
         raise ValueError('Ambiguous Drive filename')
     return matches[0] if matches else None
 
-src = lookup(source, 'HOLT Rx Daily result ' + period.replace('-', '') + '.xlsx')
-if src:
+def sync_month(period, src):
     name = f'good-pass-{period}.json'
     dst = lookup(target, name)
     raw = files.get_media(fileId=src['id']).execute()
@@ -52,5 +52,33 @@ if src:
         if files.get_media(fileId=saved['id']).execute() != body:
             raise RuntimeError('Destination verification failed')
         print(f'{period}: write verified')
-else:
-    print(f'{period}: waiting for workbook')
+def source_months():
+    token = None
+    months = {}
+    while True:
+        page = files.list(q=f"'{source}' in parents and trashed=false", pageToken=token,
+                          fields='nextPageToken,files(id,name,md5Checksum)').execute()
+        for item in page['files']:
+            match = re.fullmatch(r'HOLT Rx Daily result (\d{4})(0[1-9]|1[0-2])\.xlsx', item['name'])
+            if match:
+                month = '-'.join(match.groups())
+                if month in months:
+                    raise ValueError(f'Duplicate input workbook for {month}')
+                months[month] = item
+        token = page.get('nextPageToken')
+        if not token:
+            return months
+
+months = source_months()
+current = datetime.now(ZoneInfo('Asia/Bangkok')).strftime('%Y-%m')
+if current not in months:
+    print(f'{current}: waiting for workbook')
+failures = []
+for month, item in sorted(months.items()):
+    try:
+        sync_month(month, item)
+    except Exception as error:
+        print(f'{month}: verification failed ({type(error).__name__})')
+        failures.append(month)
+if failures:
+    raise RuntimeError('Failed months: ' + ', '.join(failures))
