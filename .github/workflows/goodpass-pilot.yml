@@ -1,11 +1,7 @@
 name: Good Pass pilot
+# Automatic triggers paused while the pilot Drive access is validated.
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/goodpass-pilot.yml', 'pilot/goodpass/**']
   workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -13,7 +9,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.event_name != 'schedule' || vars.GOODPASS_PILOT_ENABLED != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Verify pilot configuration
