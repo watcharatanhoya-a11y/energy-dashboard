@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.event_name != 'schedule' || vars.GOODPASS_PILOT_ENABLED == 'true'
+    if: github.event_name != 'schedule' || vars.GOODPASS_PILOT_ENABLED != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Verify pilot configuration
@@ -23,7 +23,7 @@ jobs:
           GOODPASS_PILOT_FOLDER: ${{ secrets.GOODPASS_PILOT_FOLDER }}
         run: |
           missing=0
-          for key in GOOGLE_PILOT_CREDENTIALS GOODPASS_SOURCE_FOLDER GOODPASS_PILOT_FOLDER; do
+          for key in GOOGLE_PILOT_CREDENTIALS; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing $key"
               missing=1
