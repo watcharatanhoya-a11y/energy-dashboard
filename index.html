@@ -1776,7 +1776,15 @@ async function loadDashboardData(signal) {
     for (const scope of ['ALL','AY1','RX2','RX3']) {
       if (months.some(r=>r.month===selection&&r.scope===scope)) continue;
       const template=detail?.tables.MONTH?.find(r=>r.month===selection&&r.scope===scope);
-      const grid=rows.filter(r=>r.grain==='day'&&r.metric_id==='grid_kwh'&&r.scope===scope&&r.asset_id==='SITE'&&r.actual!=null);
+      // Forecast and matched-MTD values are one dated Master snapshot.
+      // The daily chart below still uses raw series, including partial days.
+      if (template && template.result_type==='mtd' && typeof template.actual_to==='string' &&
+          template.actual_to.startsWith(selection+'-') && Number.isFinite(template.actual_grid_kwh) &&
+          Number.isFinite(template.eom_grid_kwh) && Number.isFinite(template.eom_cost_thb)) {
+        months.push({...template,month:selection,scope});
+        continue;
+      }
+      const grid=rows.filter(r=>r.grain==='day'&&r.metric_id==='grid_kwh'&&r.scope===scope&&r.asset_id==='SITE'&&r.actual!=null&&r.quality==='complete');
       if (!template && !grid.length) continue;
       const dates=grid.map(r=>r.bucket_start.slice(0,10)).sort();
       const actual=grid.length ? grid.reduce((sum,r)=>sum+r.actual,0) : null;
