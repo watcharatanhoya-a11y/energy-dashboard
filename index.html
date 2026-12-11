@@ -1514,12 +1514,17 @@ html,body{background:#0b1423;color:#e8eef5}
 const by=id=>document.getElementById(id),tr=(a,b)=>state.lang==='th'?a:b,num=(v,d=1)=>typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:d}):'—',cash=v=>typeof v==='number'?'฿'+num(v/1e6,2)+'M':'—';
 let raw=null,rev=null,anchor='',newest='',points=[],busy=false;
 const utc=s=>new Date(s.slice(0,10)+'T12:00:00Z'),iso=d=>d.toISOString().slice(0,10),day=(s,n)=>iso(new Date(+utc(s)+n*86400000)),oldHeader=renderHeaderAndControls,oldCharts=renderCharts;
+// Keep incomplete daily energy readings in Daily only, not in period charts.
+function visibleEnergySeriesRow(row, view) {
+ return !(['Month','7 Days'].includes(view) && row.grain==='day' &&
+   ['grid_kwh','solar_kwh','site_load_kwh'].includes(row.metric_id) && row.quality!=='complete');
+}
 function prepare(){
  let keys=[],grain='day',start=anchor,end=anchor;
  if(state.granularity==='Day'){grain='hour';keys=Array.from({length:24},(_,h)=>anchor+'T'+String(h).padStart(2,'0'))}
  else if(state.granularity==='Year'){grain='month';keys=Array.from({length:12},(_,i)=>iso(new Date(Date.UTC(+anchor.slice(0,4),(state.calendarMode==='FY'?3:0)+i,1,12))).slice(0,7))}
  else{if(state.granularity==='7 Days')start=[day(anchor,-6),anchor.slice(0,7)+'-01'].sort().at(-1);else{start=anchor.slice(0,7)+'-01';end=iso(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0,12)));if(detailThrough?.startsWith(anchor.slice(0,7)))end=detailThrough;else if(!splitManifest&&anchor.slice(0,7)===newest.slice(0,7))end=newest}for(let t=start;t<=end;t=day(t,1))keys.push(t)}
- let value=(key,p,m,field='actual')=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key)?.[field]??null;
+ let value=(key,p,m,field='actual')=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&visibleEnergySeriesRow(r,state.granularity)&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key)?.[field]??null;
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
@@ -1539,7 +1544,24 @@ renderExecutiveSummary=function(){
  by('txt-col2-title').textContent='TOU · '+prior+' → '+mo;by('th-vsoct').textContent=tr('เทียบเดือนก่อน','vs prior');by('th-oct-act').textContent=prior;by('th-nov-fc').textContent=mo;
  by('exec-cost-bridge').textContent=tr('รอผลวิเคราะห์ส่วนต่างที่มีหลักฐาน','Awaiting supported cost attribution');by('txt-bridge-note').textContent='';
 };
-renderCharts=function(){oldCharts();by('txt-active-range-pill').textContent=points[0]?.label+' – '+points.at(-1)?.label};
+renderCharts=function(){
+ oldCharts();
+ const range=points[0]?.label+' – '+points.at(-1)?.label;
+ const note=[];
+ const seriesDay=(metric,scope)=>raw.SERIES.filter(r=>r.grain==='day' && r.asset_id==='SITE' && r.metric_id===metric && r.scope===scope && r.actual!=null);
+ const energy=[['Grid','grid_kwh',state.scope], ...(['ALL','AY1'].includes(state.scope)?[['Solar','solar_kwh','AY1']]:[])];
+ for(const [label,metric,scope] of energy){
+   const a=seriesDay(metric,scope);
+   if(state.granularity==='Day'){
+     const part=a.find(r=>r.bucket_start.slice(0,10)===anchor && r.quality==='partial');
+     if(part) note.push(label+' '+tr('ยังไม่เต็มวัน','partial day')+': '+num(part.actual,0)+' kWh');
+   }else if(state.granularity==='Month'){
+     const last=a.filter(r=>r.quality==='complete' && r.bucket_start.startsWith(anchor.slice(0,7))).map(r=>r.bucket_start.slice(0,10)).sort().at(-1);
+     note.push(label+' '+(last?tr('วันเต็มถึง ','complete through ')+last:tr('ยังไม่มีข้อมูลวันเต็ม','no complete day yet')));
+   }
+ }
+ by('txt-active-range-pill').textContent=[range,...note].join(' · ');
+};
 renderSelectedTimestampBox=function(){
  let p=points[clampIndex(state.activeIndex,points)];if(!p)return;by('txt-selected-ts-value').textContent=p.label;by('snap-metrics-list').innerHTML=getVisiblePlants().map(plant=>{let k={AY1:'ay1Grid',RX2:'rx2Grid',RX3:'rx3Grid'}[plant];return '<div class="flex justify-between"><b style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid</b><span>'+num(p[k])+' MWh</span></div>'}).join('')+'<div class="mt-2 border-t border-navy-700 pt-2">Good Pass '+num(p.goodPass,0)+' pcs · Machine '+num(p.machineKwh)+' kWh<br>Temp '+num(p.tempC)+' °C · Solar AY1 '+num(p.solarAY1,0)+' kWh</div>'};
 renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t.aiTitle;by('txt-ai-subtitle').textContent=t.aiSubtitle;by('txt-ai-mode-badge').textContent=state.isLocked?t.modeLocked:t.modeFree;renderSelectedTimestampBox();by('txt-findings-count').textContent='0';by('ai-findings-list').textContent=tr('รอข้อวิเคราะห์ที่มีหลักฐานสำหรับเวลาที่เลือก','Awaiting supported findings for this timestamp')};
