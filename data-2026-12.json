@@ -30902,6 +30902,62 @@
         "delta_pct": null,
         "quality": "complete",
         "source_id": "Gulf Load Profile"
+      },
+      {
+        "bucket_start": "2026-12-11T00:00:00+07:00",
+        "bucket_end": "2026-12-12T00:00:00+07:00",
+        "grain": "day",
+        "scope": "AY1",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 46839,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-11T00:00:00+07:00",
+        "bucket_end": "2026-12-12T00:00:00+07:00",
+        "grain": "day",
+        "scope": "RX2",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 31471,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-11T00:00:00+07:00",
+        "bucket_end": "2026-12-12T00:00:00+07:00",
+        "grain": "day",
+        "scope": "RX3",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 31214,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-11T00:00:00+07:00",
+        "bucket_end": "2026-12-12T00:00:00+07:00",
+        "grain": "day",
+        "scope": "ALL",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 109524,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
       }
     ],
     "MONTH": [
