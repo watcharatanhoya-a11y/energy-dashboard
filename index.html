@@ -313,6 +313,7 @@ html,body{background:#0b1423;color:#e8eef5}
               </p>
             </div>
           </div>
+          <section id="ay1-bms-monthly" aria-labelledby="ay1-bms-monthly-title" hidden class="bg-navy-950 border border-navy-700 rounded-xl p-3.5"></section>
         </div>
       </div>
     </section>
@@ -353,8 +354,6 @@ html,body{background:#0b1423;color:#e8eef5}
             <div id="shared-xaxis-ticks" class="flex-1 flex justify-between px-4 sm:px-6 text-[10.5px] font-mono text-energy-slate select-none"></div>
           </div>
         </div>
-
-        <section id="ay1-bms-monthly" aria-labelledby="ay1-bms-monthly-title" hidden class="bg-navy-900 border border-navy-700 rounded-xl px-3.5 py-2.5"></section>
 
         <!-- Container for All 6 Synchronized Chart Rows -->
         <div id="chart-rows-container" class="space-y-2.5"></div>
@@ -1567,18 +1566,35 @@ renderCharts=function(){
 renderSelectedTimestampBox=function(){
  let p=points[clampIndex(state.activeIndex,points)];if(!p)return;by('txt-selected-ts-value').textContent=p.label;by('snap-metrics-list').innerHTML=getVisiblePlants().map(plant=>{let k={AY1:'ay1Grid',RX2:'rx2Grid',RX3:'rx3Grid'}[plant];return '<div class="flex justify-between"><b style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid</b><span>'+num(p[k])+' MWh</span></div>'}).join('')+'<div class="mt-2 border-t border-navy-700 pt-2">Good Pass '+num(p.goodPass,0)+' pcs · Machine '+num(p.machineKwh)+' kWh<br>Temp '+num(p.tempC)+' °C · Solar AY1 '+num(p.solarAY1,0)+' kWh</div>'};
 renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t.aiTitle;by('txt-ai-subtitle').textContent=t.aiSubtitle;by('txt-ai-mode-badge').textContent=state.isLocked?t.modeLocked:t.modeFree;renderSelectedTimestampBox();by('txt-findings-count').textContent='0';by('ai-findings-list').textContent=tr('รอข้อวิเคราะห์ที่มีหลักฐานสำหรับเวลาที่เลือก','Awaiting supported findings for this timestamp')};
-// AY1 BMS: monthly report totals only. Never added to site load or used as hourly data.
-const ay1BmsMonthly = {"2026-11":{"days":30,"closed":true,"chiller":923155.01,"ahu":143123.76,"compressed_air":202959.4,"water_system":64128.75},"2026-12":{"days":13,"closed":false,"chiller":429320.01,"ahu":64642.83,"compressed_air":95687.49,"water_system":29312.64}};
+// Monthly BMS totals by plant: intentionally separate from Grid/Solar/TOU totals.
+const bmsMonthly = {AY1:{'2026-11':{"days":30,"chiller":923155.01,"compressed_air":202959.4,"ahu":143123.76,"water_system":64128.75,"production_machine":2121403.6},'2026-12':{"days":13,"chiller":429320.01,"compressed_air":95687.49,"ahu":64642.83,"water_system":29312.64,"production_machine":928360.38}}};
+const bmsMatchedPrior = {AY1:{'2026-12':{"days":13,"chiller":408686.87,"compressed_air":83184.53,"ahu":62718.38,"water_system":27787.27,"production_machine":934453.1}}};
 function renderAy1BmsMonthly(){
- const el=by('ay1-bms-monthly');
- const mo=anchor.slice(0,7), m=ay1BmsMonthly[mo];
- const visible=state.granularity==='Month' && (state.scope==='AY1'||state.scope==='ALL');
- el.hidden=!visible;
- if(!visible){el.innerHTML='';return;}
- const subtitle=m ? (m.closed ? tr('ครบเดือน','Full month') : tr('สะสมถึงวันที่ '+m.days,'Month to date through day '+m.days)) : tr('ไม่มีรายงานสำหรับเดือนนี้','No BMS report for this month');
- const fields=[['Chiller','chiller'],['Air Comp','compressed_air'],['AHU','ahu'],['Water (BMS)','water_system']];
- el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าระบบ UT รายเดือน','Monthly utility electricity')+' · AY1</h2><p class="text-xs text-energy-slate">'+mo+' · BMS · '+subtitle+'</p>'+
- (m ? '<div class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">'+fields.map(([label,key])=>'<div class="bg-navy-950 rounded-lg p-2"><div class="text-xs text-energy-slate">'+label+'</div><div class="font-mono font-semibold text-white">'+num(m[key],2)+' <span class="text-xs">kWh</span></div></div>').join('')+'</div>' : '');
+ const el=by('ay1-bms-monthly'), drawer=by('tou-demand-drawer'), btn=by('btn-toggle-drawer');
+ const show=state.granularity==='Month';
+ btn.setAttribute('aria-expanded',String(state.drawerOpen));
+ btn.setAttribute('aria-controls','tou-demand-drawer');
+ el.hidden=!show;
+ if(!show){el.innerHTML='';return;}
+ by('txt-drawer-btn').textContent=state.drawerOpen?tr('ซ่อนรายละเอียด TOU, Demand และ BMS','Hide TOU, Demand & BMS'):tr('ดูรายละเอียด TOU, Demand และ BMS','View TOU, Demand & BMS');
+ const mo=anchor.slice(0,7), [y,m]=mo.split('-').map(Number);
+ const previous=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7);
+ const fields=[['Chiller','chiller'],['Air Comp','compressed_air'],['AHU','ahu'],['Water (BMS)','water_system'],[tr('เครื่องผลิตรวม','Total production machines'),'production_machine']];
+ const fmt=v=>v==null?'—':num(v,2);
+ const parts=['AY1','RX2','RX3'].map(plant=>{
+   const cur=bmsMonthly[plant]?.[mo], prev=bmsMatchedPrior[plant]?.[mo];
+   const title='<h3 class="text-sm font-bold text-white">'+plant+'</h3>';
+   if(!cur)return '<div class="rounded-lg border border-navy-700 p-3">'+title+'<p class="mt-1 text-xs text-energy-slate">'+tr('ยังไม่มีรายงาน BMS สำหรับเดือนนี้','No BMS report for this month')+'</p></div>';
+   const cutoff=Number.isFinite(cur.days)?cur.days:0;
+   const cols='<thead class="text-energy-slate"><tr><th scope="col" class="py-1.5 text-left">'+tr('ระบบ','System')+'</th><th scope="col" class="py-1.5 text-right">'+mo+'<br>1–'+cutoff+'</th><th scope="col" class="py-1.5 text-right">'+previous+(prev?'<br>1–'+prev.days:'')+'</th><th scope="col" class="py-1.5 text-right">Δ %</th></tr></thead>';
+   const lines=fields.map(([label,k])=>{
+     const delta=prev?.[k]>0&&cur[k]!=null?100*(cur[k]/prev[k]-1):null;
+     return '<tr class="border-t border-navy-700'+(k==='production_machine'?' font-bold text-white':'')+'"><th scope="row" class="py-1.5 pr-2 text-left">'+label+'</th><td class="py-1.5 text-right font-mono">'+fmt(cur[k])+'</td><td class="py-1.5 text-right font-mono">'+fmt(prev?.[k])+'</td><td class="py-1.5 pl-2 text-right font-mono">'+(delta==null?'—':(delta>0?'+':'')+num(delta,1)+'%')+'</td></tr>';
+   }).join('');
+   return '<div class="rounded-lg border border-navy-700 p-3">'+title+'<div class="overflow-x-auto"><table class="w-full min-w-[300px] text-xs">'+cols+'<tbody>'+lines+'</tbody></table></div></div>';
+ }).join('');
+ el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าแยกระบบรายเดือน · BMS','Monthly electricity by system · BMS')+' (kWh)</h2><p class="mb-2 text-xs text-energy-slate">'+tr('เทียบช่วงวันเดียวกันของเดือนก่อน ไม่บวกเข้ากับยอด Grid หรือ Solar','Compared with the same days last month. Separate from Grid and Solar totals.')+'</p><div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-2">'+parts+'</div><p class="mt-2 text-xs text-energy-slate">'+tr('เครื่องผลิตรวม AY1 = MECH + DIP-MASS (รวม DHU อยู่แล้ว)','AY1 production machines = MECH + DIP-MASS (DHU already included)')+'</p>';
+ if(state.drawerOpen)drawer.style.maxHeight=Math.max(900,drawer.scrollHeight+32)+'px';
 }
 renderAll=function(){if(!raw)return;prepare();renderHeaderAndControls();renderExecutiveSummary();renderCharts();renderAiPanel();renderAy1BmsMonthly()};
 function shiftLive(n){let d=utc(anchor);if(state.granularity==='Year')d.setUTCFullYear(d.getUTCFullYear()+n);else if(state.granularity==='Month')d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1,12));else d.setUTCDate(d.getUTCDate()+n*(state.granularity==='7 Days'?7:1));anchor=iso(d);state.activeIndex=99999;state.isLocked=false;renderAll()}
