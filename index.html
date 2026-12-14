@@ -903,12 +903,6 @@ html,body{background:#0b1423;color:#e8eef5}
       };
       const yAt = val => padTop + (1 - (val - minVal) / span) * plotH;
 
-      const barSvg=combo?points.map((p,i)=>{
-        const v=p[combo.barKey]; if(p.isFuture||v==null||v<0)return '';
-        const w=Math.min(22,Math.max(4,plotW/Math.max(1,points.length)*0.62));
-        const ht=v/combo.barMax*plotH;
-        return '<rect data-series="good-pass-bar" x="'+(xAt(i)-w/2).toFixed(1)+'" y="'+(H-padBot-ht).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+ht.toFixed(1)+'" rx="1" fill="#38BDF8" opacity="'+(i===activeIdx?'0.85':'0.48')+'"/>';
-      }).join(''):'';
       // Subtle horizontal gridlines
       const gridYs = combo ? combo.lineTicks.map(yAt) : [0.2, 0.5, 0.8].map(frac => padTop + frac * plotH);
       const gridSvg = gridYs.map(gy => {
@@ -930,6 +924,27 @@ html,body{background:#0b1423;color:#e8eef5}
         <line x1="${activeX.toFixed(1)}" y1="2" x2="${activeX.toFixed(1)}" y2="${H - 2}"
               stroke="${state.isLocked ? SEMANTIC.amber : '#CBD5E1'}" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.85" />
       `;
+
+      const outputSvg = combo && combo.outputRange ? (() => {
+        const [lo,hi] = combo.outputRange;
+        const yOutput = v => padTop + (1 - (v-lo)/(hi-lo)) * plotH;
+        const segments = [];
+        const dots = [];
+        let segment = [];
+        points.forEach((p,i) => {
+          const v = p.ay1GoodPass;
+          if (p.isFuture || !Number.isFinite(v) || v < 0) {
+            if (segment.length) segments.push(segment.join(' '));
+            segment = [];
+            return;
+          }
+          const x = xAt(i).toFixed(1), y = yOutput(v).toFixed(1);
+          segment.push(`${segment.length ? 'L' : 'M'}${x},${y}`);
+          dots.push(`<circle cx="${x}" cy="${y}" r="${i===safeIdx?4.7:2.1}" fill="#0B1423" stroke="#38BDF8" stroke-width="${i===safeIdx?2.3:1.3}"/>`);
+        });
+        if (segment.length) segments.push(segment.join(' '));
+        return '<g data-series="good-pass-line">' + segments.map(d=>`<path d="${d}" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + dots.join('') + '</g>';
+      })() : '';
 
       // Baseline dashed line
       let baseSvg = '';
@@ -1007,7 +1022,7 @@ html,body{background:#0b1423;color:#e8eef5}
           ${highlightSvg}
           ${baseSvg}
           ${totalSvg}
-          ${barSvg}
+          ${outputSvg}
           ${lineSvg}
           ${nodesSvg}
           ${activeDotHighlight}
@@ -1211,8 +1226,11 @@ html,body{background:#0b1423;color:#e8eef5}
         v => `${Number(v).toLocaleString()} kW`
       );
 
-      const comboScale=(key,step)=>Math.max(step,Math.ceil(Math.max(0,...data.map(p=>p[key]??0))/step)*step);
-      const pMax=comboScale('ay1GoodPass',10000);
+      const outputValues=monthlyBms?data.filter(p=>!p.isFuture).map(p=>p.ay1GoodPass).filter(v=>Number.isFinite(v)&&v>=0):[];
+      const outputRange=outputValues.length ? [
+        Math.floor(Math.min(...outputValues)*0.94),
+        Math.max(1,Math.ceil(Math.max(...outputValues)*1.05))
+      ] : null;
       const {lineMin:kMin,lineMax:kMax,lineTicks:kTicks}=machineKwhAxis(data);
       const pSel=activePt?.ay1GoodPass,kSel=activePt?.ay1MachineKwh;
       const intensity=pSel>0&&kSel!=null?kSel*1000/pSel:null;
@@ -1223,7 +1241,7 @@ html,body{background:#0b1423;color:#e8eef5}
             <span class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-navy-800 text-sky-300 border border-navy-700">${tr('เฉพาะ AY1','AY1 only')}</span>
           </div>
           <div class="flex flex-wrap justify-between text-[11px] gap-x-2">
-            <span class="text-sky-300">■ Good Pass (${tr('ชิ้น','pcs')}) · 0–${num(pMax,0)}</span>
+            <span class="text-sky-300">━ Good Pass (${tr('ชิ้น','pcs')}) · ${outputRange ? num(outputRange[0],0)+'–'+num(outputRange[1],0) : '—'}</span>
             <span class="text-amber-300">━ ${tr('ไฟเครื่องผลิต','Machine electricity')} (kWh) · ${kTicks.length ? num(kMin,0)+'–'+num(kMax,0)+' · '+tr('เส้นกริดทุก','Grid every')+' '+num(kTicks[1]-kTicks[0],0) : '—'}</span>
           </div>
           <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
@@ -1233,7 +1251,7 @@ html,body{background:#0b1423;color:#e8eef5}
               <div class="text-[11px] font-mono text-sky-300">${pSel==null?'—':num(pSel,0)+' '+tr('ชิ้น','pcs')}</div>
               <div class="text-[11px] font-mono text-amber-300">${kSel==null?'—':num(kSel,0)+' kWh'}</div>
             </div>
-            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{barKey:'ay1GoodPass',barMax:pMax,lineMin:kMin,lineMax:kMax,lineTicks:kTicks})}</div>
+            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{outputRange,lineMin:kMin,lineMax:kMax,lineTicks:kTicks})}</div>
           </div>
           <div class="text-[11px] text-energy-slate">${tr('ไฟเครื่องผลิตต่อ 1,000 ชิ้น','Machine electricity per 1,000 pcs')}: <strong class="text-white">${intensity==null?'—':num(intensity,0)+' kWh'}</strong></div>
         </section>` : renderSingleBandRow(
