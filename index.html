@@ -862,7 +862,7 @@ html,body{background:#0b1423;color:#e8eef5}
     }
 
     // Build SVG line chart with calm visual hierarchy, r=2.1 daily nodes, r=4.6 Amber anomalies, r=5.5 active cursor halo
-    function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx) {
+    function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx, combo=null) {
       const W = 900;
       const H = 98;
       const padX = 22;
@@ -878,8 +878,8 @@ html,body{background:#0b1423;color:#e8eef5}
         if (state.showTotalLoad && totalKey && p[totalKey] !== null && p[totalKey] !== undefined) validVals.push(p[totalKey]);
       });
 
-      const minVal = validVals.length ? Math.min(...validVals) * 0.94 : 0;
-      const maxVal = validVals.length ? Math.max(...validVals) * 1.05 : 100;
+      const minVal = combo ? 0 : validVals.length ? Math.min(...validVals) * 0.94 : 0;
+      const maxVal = combo ? combo.lineMax : validVals.length ? Math.max(...validVals) * 1.05 : 100;
       const span = Math.max(1e-6, maxVal - minVal);
 
       const xAt = idx => {
@@ -888,6 +888,12 @@ html,body{background:#0b1423;color:#e8eef5}
       };
       const yAt = val => padTop + (1 - (val - minVal) / span) * plotH;
 
+      const barSvg=combo?points.map((p,i)=>{
+        const v=p[combo.barKey]; if(p.isFuture||v==null||v<0)return '';
+        const w=Math.min(22,Math.max(4,plotW/Math.max(1,points.length)*0.62));
+        const ht=v/combo.barMax*plotH;
+        return '<rect data-series="good-pass-bar" x="'+(xAt(i)-w/2).toFixed(1)+'" y="'+(H-padBot-ht).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+ht.toFixed(1)+'" rx="1" fill="#38BDF8" opacity="'+(i===activeIdx?'0.85':'0.48')+'"/>';
+      }).join(''):'';
       // Subtle horizontal gridlines
       const gridSvg = [0.2, 0.5, 0.8].map(frac => {
         const gy = padTop + frac * plotH;
@@ -986,6 +992,7 @@ html,body{background:#0b1423;color:#e8eef5}
           ${highlightSvg}
           ${baseSvg}
           ${totalSvg}
+          ${barSvg}
           ${lineSvg}
           ${nodesSvg}
           ${activeDotHighlight}
@@ -1189,7 +1196,31 @@ html,body{background:#0b1423;color:#e8eef5}
         v => `${Number(v).toLocaleString()} kW`
       );
 
-      const row5Html = renderSingleBandRow(
+      const comboScale=(key,step)=>Math.max(step,Math.ceil(Math.max(0,...data.map(p=>p[key]??0))/step)*step);
+      const pMax=comboScale('ay1GoodPass',10000),kMax=comboScale('ay1MachineKwh',20000);
+      const pSel=activePt?.ay1GoodPass,kSel=activePt?.ay1MachineKwh;
+      const intensity=pSel>0&&kSel!=null?kSel*1000/pSel:null;
+      const row5Html = monthlyBms ? `
+        <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-1.5" data-row="ay1-production-combo">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold text-white">${tr('5. Good Pass และไฟเครื่องผลิตรายวัน','5. Daily Good Pass and machine electricity')}</h3>
+            <span class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-navy-800 text-sky-300 border border-navy-700">${tr('เฉพาะ AY1','AY1 only')}</span>
+          </div>
+          <div class="flex flex-wrap justify-between text-[11px] gap-x-2">
+            <span class="text-sky-300">■ Good Pass (${tr('ชิ้น','pcs')}) · 0–${num(pMax,0)}</span>
+            <span class="text-amber-300">━ ${tr('ไฟเครื่องผลิต','Machine electricity')} (kWh) · 0–${num(kMax,0)}</span>
+          </div>
+          <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
+            ${floatingBadgeHtml}
+            <div class="w-[116px] shrink-0 px-2.5 py-2 border-r border-navy-700/70">
+              <div class="text-[11px] font-bold">${activePt?.label??''}</div>
+              <div class="text-[11px] font-mono text-sky-300">${pSel==null?'—':num(pSel,0)+' '+tr('ชิ้น','pcs')}</div>
+              <div class="text-[11px] font-mono text-amber-300">${kSel==null?'—':num(kSel,0)+' kWh'}</div>
+            </div>
+            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{barKey:'ay1GoodPass',barMax:pMax,lineMax:kMax})}</div>
+          </div>
+          <div class="text-[11px] text-energy-slate">${tr('ไฟเครื่องผลิตต่อ 1,000 ชิ้น','Machine electricity per 1,000 pcs')}: <strong class="text-white">${intensity==null?'—':num(intensity,0)+' kWh'}</strong></div>
+        </section>` : renderSingleBandRow(
         t.row5Title,
         t.row5Badge,
         'bg-navy-800 text-sky-300 border border-navy-700',
@@ -1543,7 +1574,7 @@ function prepare(){
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
- if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;}
+ if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
  let total=value(key,'AY1','site_load_kwh');r.ay1Total=total==null?null:total/1000;return r});
  state.activeIndex=clampIndex(state.activeIndex,points);state.year=+anchor.slice(0,4);
 }
@@ -1588,6 +1619,7 @@ renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t
 // Monthly BMS totals by plant: intentionally separate from Grid/Solar/TOU totals.
 // Reports label the previous day's close at 00:00. Only AY1 has BMS data.
 const bmsDailyAY1={"2026-11-01":[30782.54,5053.31],"2026-11-02":[33465.31,5858.89],"2026-11-03":[34366.94,5723.25],"2026-11-04":[33698.96,5900.27],"2026-11-05":[34158.19,5121.82],"2026-11-06":[33490.79,6364.31],"2026-11-07":[30326.61,6980.45],"2026-11-08":[31499.31,7089.55],"2026-11-09":[32808.28,7309.73],"2026-11-10":[25698.94,7679.16],"2026-11-11":[24646.59,7361.15],"2026-11-12":[28123.69,7261.1],"2026-11-13":[30396.83,7000.01],"2026-11-14":[32717.35,6627.2],"2026-11-15":[33690.15,6386.89],"2026-11-16":[34762.16,7433.53],"2026-11-17":[35135.71,7318.52],"2026-11-18":[34717.91,7247.16],"2026-11-19":[29557.78,6290.06],"2026-11-20":[31198.73,7389.5],"2026-11-21":[26970.24,6861.55],"2026-11-22":[27020.14,6629.65],"2026-11-23":[30451,7477.15],"2026-11-24":[30504.66,7332.36],"2026-11-25":[30435.65,7117.33],"2026-11-26":[27546.3,7463.93],"2026-11-27":[29753.8,6948.53],"2026-11-28":[25547.89,7513.27],"2026-11-29":[24061.84,6738.23],"2026-11-30":[30330.95,7236.64],"2026-12-01":[30375.13,6999.84],"2026-12-02":[32784.66,7248.11],"2026-12-03":[32469.42,10152.22],"2026-12-04":[30651.78,7344.42],"2026-12-05":[32993.92,6704.43],"2026-12-06":[32222.77,6565.94],"2026-12-07":[33136.36,7284.23],"2026-12-08":[34064.21,7432.01],"2026-12-09":[34793.57,7215.86],"2026-12-10":[35114.18,7315.58],"2026-12-11":[34938.05,7547.47],"2026-12-12":[35445.01,6640.74],"2026-12-13":[31968.83,8311.62]};
+const bmsMachineDailyAY1={"2026-11-01":69467.62,"2026-11-02":72644.89,"2026-11-03":72686.06,"2026-11-04":74340.19,"2026-11-05":74728.22,"2026-11-06":73454.09,"2026-11-07":70942.96,"2026-11-08":68174.38,"2026-11-09":72081.67,"2026-11-10":71951.41,"2026-11-11":70599.44,"2026-11-12":70246.92,"2026-11-13":70773.24,"2026-11-14":71078.24,"2026-11-15":68776.68,"2026-11-16":71666.63,"2026-11-17":73072.34,"2026-11-18":73012.97,"2026-11-19":48292.32,"2026-11-20":72105.68,"2026-11-21":69148.53,"2026-11-22":68635.81,"2026-11-23":71353.27,"2026-11-24":72463.19,"2026-11-25":71314.43,"2026-11-26":72438.2,"2026-11-27":71649.83,"2026-11-28":72842.38,"2026-11-29":68326.76,"2026-11-30":68044.78,"2026-12-01":71379.98,"2026-12-02":73238.85,"2026-12-03":72786.93,"2026-12-04":72670.4,"2026-12-05":71169.15,"2026-12-06":69213.7,"2026-12-07":70025.12,"2026-12-08":71648.59,"2026-12-09":71719.29,"2026-12-10":70820.04,"2026-12-11":73798.38,"2026-12-12":71845.17,"2026-12-13":68722.04};
 const bmsDailyVisible=()=>state.granularity==='Month' && (state.scope==='ALL'||state.scope==='AY1');
 const bmsMonthly = {"AY1":{"2026-11":{"days":30,"chiller":917865.24,"compressed_air":204714.5,"ahu":142579.96,"water_system":63503.62,"production_machine":2116313.13},"2026-12":{"days":13,"chiller":430957.89,"compressed_air":96762.47,"ahu":64659.81,"water_system":29444.95,"production_machine":929037.64}}};
 const bmsMatchedPrior = {"AY1":{"2026-12":{"days":13,"chiller":403462.98,"compressed_air":84703,"ahu":62250.12,"water_system":27430.58,"production_machine":932091.09}}};
