@@ -1618,14 +1618,20 @@ function prepare(){
  if(state.granularity==='Day'){grain='hour';keys=Array.from({length:24},(_,h)=>anchor+'T'+String(h).padStart(2,'0'))}
  else if(state.granularity==='Year'){grain='month';keys=Array.from({length:12},(_,i)=>iso(new Date(Date.UTC(+anchor.slice(0,4),(state.calendarMode==='FY'?3:0)+i,1,12))).slice(0,7))}
  else{if(state.granularity==='7 Days')start=[day(anchor,-6),anchor.slice(0,7)+'-01'].sort().at(-1);else{start=anchor.slice(0,7)+'-01';end=iso(new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0,12)));if(detailThrough?.startsWith(anchor.slice(0,7)))end=detailThrough;else if(!splitManifest&&anchor.slice(0,7)===newest.slice(0,7))end=newest}for(let t=start;t<=end;t=day(t,1))keys.push(t)}
- let value=(key,p,m,field='actual')=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&visibleEnergySeriesRow(r,state.granularity)&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key)?.[field]??null;
+ const seriesRow=(key,p,m)=>raw.SERIES.find(r=>r.grain===grain&&r.scope===p&&r.metric_id===m&&visibleEnergySeriesRow(r,state.granularity)&&(r.asset_id==='SITE'||r.asset_id==='AMBIENT')&&String(r.bucket_start).slice(0,key.length)===key);
+ const value=(key,p,m,field='actual')=>seriesRow(key,p,m)?.[field]??null;
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
  if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1AhuKwh=bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
+ // The evidence card total always covers all plants, independently of the plant filter.
+ const totalParts=['AY1','RX2','RX3'].map(p=>seriesRow(key,p,'grid_kwh')).concat(seriesRow(key,'AY1','solar_kwh'));
+ const starts=totalParts[0]?.bucket_start,ends=totalParts[0]?.bucket_end;
+ r.gridTotalPlusSolar=starts&&ends&&totalParts.every(x=>x?.quality==='complete'&&Number.isFinite(x.actual)&&x.bucket_start===starts&&x.bucket_end===ends)
+   ?totalParts.reduce((acc,x)=>acc+x.actual,0)/1000:null;
  let total=value(key,'AY1','site_load_kwh');
  if(total==null&&grain==='day'&&Number.isFinite(r.ay1Grid)&&Number.isFinite(r.solarAY1)){
-   total=r.ay1Grid*1000+r.solarAY1;r.ay1TotalFromGridSolar=true;
+   total=r.ay1Grid*1000+r.solarAY1;
  }
  r.ay1Total=total==null?null:total/1000;return r});
  state.activeIndex=clampIndex(state.activeIndex,points);state.year=+anchor.slice(0,4);
@@ -1739,7 +1745,7 @@ renderSelectedTimestampBox=function(){
  }).join('');
  const other=[metric('temp','Temp',p.tempC,'°C',1,'#7dd3fc')];
  if(ay1)other.push(metric('solar','Solar AY1',p.solarAY1,'kWh',0,'#34d399'));
- if(ay1&&state.showTotalLoad&&Number.isFinite(p.ay1Total))other.push(metric('site-load',p.ay1TotalFromGridSolar?'Grid + Solar AY1':tr('โหลดรวม AY1','AY1 site load'),p.ay1Total,'MWh',1));
+ other.push(metric('grid-total-plus-solar','Grid Total + Solar',p.gridTotalPlusSolar,'MWh',1));
  const bms=bmsDailyVisible();
  const output=bms?p.ay1GoodPass:p.goodPass;
  const machine=bms?p.ay1MachineKwh:p.machineKwh;
