@@ -126,6 +126,10 @@ html,body{background:#0b1423;color:#e8eef5}
 .snapshot-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,163px),1fr));column-gap:14px;row-gap:4px}
 .snapshot-metric{display:flex;justify-content:space-between;gap:7px;align-items:baseline}
 .snapshot-metric b{color:#e8eef5;white-space:nowrap}
+.snapshot-production-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.snapshot-production-row:has(.snapshot-metric:only-child){grid-template-columns:minmax(0,1fr)}
+.snapshot-production-row .snapshot-metric{display:block;min-width:0}
+.snapshot-production-row .snapshot-metric span{margin-right:5px}
 .evidence-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.evidence-row strong{font-weight:700}.evidence-value{color:#e8eef5;font-weight:700;white-space:nowrap}.evidence-delta{font-weight:700;margin-left:7px}.evidence-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-top:1px solid #24364e;padding-top:7px;margin-top:7px;color:#94a3b8;font-size:11px}
 #txt-ai-mode-badge[data-locked=true]{background:#30270c;color:#fbbf24;border-color:#9b7418}
 #ai-findings-list{font-size:12px;line-height:1.7;color:#94a3b8}
@@ -1619,7 +1623,11 @@ function prepare(){
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
  if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1AhuKwh=bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
- let total=value(key,'AY1','site_load_kwh');r.ay1Total=total==null?null:total/1000;return r});
+ let total=value(key,'AY1','site_load_kwh');
+ if(total==null&&grain==='day'&&Number.isFinite(r.ay1Grid)&&Number.isFinite(r.solarAY1)){
+   total=r.ay1Grid*1000+r.solarAY1;r.ay1TotalFromGridSolar=true;
+ }
+ r.ay1Total=total==null?null:total/1000;return r});
  state.activeIndex=clampIndex(state.activeIndex,points);state.year=+anchor.slice(0,4);
 }
 getActiveDataset=()=>points;
@@ -1721,7 +1729,7 @@ renderSelectedTimestampBox=function(){
  if(!p){box.innerHTML='';return;}
  const qty=(v,unit,d)=>Number.isFinite(v)?num(v,d)+' '+unit:'—';
  const metric=(key,label,v,unit,d=0,color='')=>'<div class="snapshot-metric" data-metric="'+key+'"><span>'+label+'</span><b'+(color?' style="color:'+color+'"':'')+'>'+qty(v,unit,d)+'</b></div>';
- const group=(items)=>'<div class="evidence-footer snapshot-metric-grid">'+items.join('')+'</div>';
+ const group=(items,cls='')=>'<div class="evidence-footer snapshot-metric-grid'+(cls?' '+cls:'')+'">'+items.join('')+'</div>';
  const plants=getVisiblePlants(),ay1=plants.includes('AY1');
  const grid=plants.map(plant=>{
    const key={AY1:'ay1',RX2:'rx2',RX3:'rx3'}[plant];
@@ -1731,7 +1739,7 @@ renderSelectedTimestampBox=function(){
  }).join('');
  const other=[metric('temp','Temp',p.tempC,'°C',1,'#7dd3fc')];
  if(ay1)other.push(metric('solar','Solar AY1',p.solarAY1,'kWh',0,'#34d399'));
- if(ay1&&state.showTotalLoad)other.push(metric('site-load',tr('โหลดรวม AY1','AY1 site load'),p.ay1Total,'MWh',1));
+ if(ay1&&state.showTotalLoad&&Number.isFinite(p.ay1Total))other.push(metric('site-load',p.ay1TotalFromGridSolar?'Grid + Solar AY1':tr('โหลดรวม AY1','AY1 site load'),p.ay1Total,'MWh',1));
  const bms=bmsDailyVisible();
  const output=bms?p.ay1GoodPass:p.goodPass;
  const machine=bms?p.ay1MachineKwh:p.machineKwh;
@@ -1745,9 +1753,7 @@ renderSelectedTimestampBox=function(){
  ];
  const production=[metric('output',bms?'Good Pass AY1':'Good Pass',output,'pcs',0,'#38BDF8')];
  if(bms||Number.isFinite(machine))production.push(metric('machine',bms?tr('ไฟเครื่องผลิต AY1','AY1 machine power'):tr('ไฟเครื่องผลิต','Machine power'),machine,'kWh',2,'#FBBF24'));
- if(bms)production.push(metric('intensity',tr('ไฟเครื่องผลิต / 1,000 ชิ้น','Machine kWh / 1,000 pcs'),output>0&&Number.isFinite(machine)?machine*1000/output:null,'kWh',0));
- const equipmentLabel=bms?'<div class="mt-2 text-[10px] text-energy-slate">'+tr('BMS เฉพาะ AY1 · ยอดรายวัน','AY1 BMS only · daily totals')+'</div>':'';
- box.innerHTML=grid+group(other)+equipmentLabel+group(equipment)+group(production);
+ box.innerHTML=grid+group(other)+group(equipment)+group(production,'snapshot-production-row');
 };
 const aiBeforeStyle=renderAiPanel;
 renderAiPanel=function(){aiBeforeStyle();by('txt-ai-mode-badge').dataset.locked=String(state.isLocked)};
