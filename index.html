@@ -1224,7 +1224,7 @@ html,body{background:#0b1423;color:#e8eef5}
           </div>
           <div class="flex flex-wrap justify-between text-[11px] gap-x-2">
             <span class="text-sky-300">■ Good Pass (${tr('ชิ้น','pcs')}) · 0–${num(pMax,0)}</span>
-            <span class="text-amber-300">━ ${tr('ไฟเครื่องผลิต','Machine electricity')} (kWh) · ${kTicks.length ? num(kMin,0)+'–'+num(kMax,0)+' · '+tr('แกนขวา','right axis') : '—'}</span>
+            <span class="text-amber-300">━ ${tr('ไฟเครื่องผลิต','Machine electricity')} (kWh) · ${kTicks.length ? num(kMin,0)+'–'+num(kMax,0)+' · '+tr('เส้นกริดทุก','Grid every')+' '+num(kTicks[1]-kTicks[0],0) : '—'}</span>
           </div>
           <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
             ${floatingBadgeHtml}
@@ -1234,7 +1234,6 @@ html,body{background:#0b1423;color:#e8eef5}
               <div class="text-[11px] font-mono text-amber-300">${kSel==null?'—':num(kSel,0)+' kWh'}</div>
             </div>
             <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{barKey:'ay1GoodPass',barMax:pMax,lineMin:kMin,lineMax:kMax,lineTicks:kTicks})}</div>
-            ${kTicks.length ? `<div class="pointer-events-none relative h-[126px] w-[3.5rem] shrink-0 border-l border-navy-700/70 text-[10px] font-mono text-amber-300" aria-label="${tr('แกนขวา kWh','Right axis: kWh')}">${kTicks.map(v=>`<span class="absolute left-1 -translate-y-1/2 leading-none" style="top:${14+(1-(v-kMin)/(kMax-kMin))*98}px">${num(v,0)}</span>`).join('')}</div>` : ''}
           </div>
           <div class="text-[11px] text-energy-slate">${tr('ไฟเครื่องผลิตต่อ 1,000 ชิ้น','Machine electricity per 1,000 pcs')}: <strong class="text-white">${intensity==null?'—':num(intensity,0)+' kWh'}</strong></div>
         </section>` : renderSingleBandRow(
