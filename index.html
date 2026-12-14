@@ -123,6 +123,9 @@ html,body{background:#0b1423;color:#e8eef5}
 #exec-cost-bridge{padding:12px;border:1px solid #24364e;border-radius:7px;background:#121e30;color:#94a3b8;line-height:1.8}
 #ai-insights-panel>div:nth-child(2){background:#0b1423;border-color:#24364e}
 #snap-metrics-list{font-family:'JetBrains Mono','Noto Sans Thai',monospace;font-size:12px;line-height:1.8}
+.snapshot-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,163px),1fr));column-gap:14px;row-gap:4px}
+.snapshot-metric{display:flex;justify-content:space-between;gap:7px;align-items:baseline}
+.snapshot-metric b{color:#e8eef5;white-space:nowrap}
 .evidence-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.evidence-row strong{font-weight:700}.evidence-value{color:#e8eef5;font-weight:700;white-space:nowrap}.evidence-delta{font-weight:700;margin-left:7px}.evidence-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-top:1px solid #24364e;padding-top:7px;margin-top:7px;color:#94a3b8;font-size:11px}
 #txt-ai-mode-badge[data-locked=true]{background:#30270c;color:#fbbf24;border-color:#9b7418}
 #ai-findings-list{font-size:12px;line-height:1.7;color:#94a3b8}
@@ -1169,7 +1172,7 @@ html,body{background:#0b1423;color:#e8eef5}
                 <div class="text-[11px] font-bold truncate" style="color:${color}">${activePt ? activePt.label : ''}</div>
                 <div class="font-mono text-xs sm:text-[13px] font-bold text-white mt-0.5 truncate">${formattedVal}</div>
                 <div class="text-[10px] font-mono mt-0.5 ${deltaCls} truncate">
-                  ${delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(seriesKey === 'tempC' ? 1 : 0)} ${t.vsBaseSuffix}` : (['ay1ChillerKwh','ay1AirKwh'].includes(seriesKey)?'AY1':t.sharedRefLabel)}
+                  ${delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(seriesKey === 'tempC' ? 1 : 0)} ${t.vsBaseSuffix}` : (['ay1ChillerKwh','ay1AirKwh','ay1AhuKwh'].includes(seriesKey)?'AY1':t.sharedRefLabel)}
                 </div>
               </div>
               <div class="flex-1 min-w-0 px-1">
@@ -1209,6 +1212,13 @@ html,body{background:#0b1423;color:#e8eef5}
         CONTEXT_SERIES_COLORS.chiller,
         v => `${Number(v).toLocaleString()} kW`
       );
+
+      const ahuRowHtml = monthlyBms ? renderSingleBandRow(
+        tr('พลังงานไฟฟ้า AHU รายวัน (kWh/วัน)','Daily AHU electricity (kWh/day)'),
+        bmsBadge,'bg-navy-800 text-violet-300 border border-navy-700',
+        'ay1AhuKwh','ahuBase',bmsUnit,'#C4B5FD',
+        v=>num(v,2)+' kWh'
+      ) : '';
 
       const row4Html = monthlyBms ? renderSingleBandRow(
         tr('4. พลังงานไฟฟ้า Air Comp รายวัน (kWh/วัน)','4. Daily compressed air electricity (kWh/day)'),
@@ -1277,7 +1287,7 @@ html,body{background:#0b1423;color:#e8eef5}
       );
 
       document.getElementById('chart-rows-container').innerHTML =
-        row1Html + row2Html + row3Html + row4Html + row5Html + row6Html;
+        row1Html + row2Html + row3Html + ahuRowHtml + row4Html + row5Html + row6Html;
 
       bindChartInteractions();
     }
@@ -1608,7 +1618,7 @@ function prepare(){
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
- if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
+ if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1AhuKwh=bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
  let total=value(key,'AY1','site_load_kwh');r.ay1Total=total==null?null:total/1000;return r});
  state.activeIndex=clampIndex(state.activeIndex,points);state.year=+anchor.slice(0,4);
 }
@@ -1654,6 +1664,7 @@ renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t
 // Reports label the previous day's close at 00:00. Only AY1 has BMS data.
 const bmsDailyAY1={"2026-11-01":[30782.54,5053.31],"2026-11-02":[33465.31,5858.89],"2026-11-03":[34366.94,5723.25],"2026-11-04":[33698.96,5900.27],"2026-11-05":[34158.19,5121.82],"2026-11-06":[33490.79,6364.31],"2026-11-07":[30326.61,6980.45],"2026-11-08":[31499.31,7089.55],"2026-11-09":[32808.28,7309.73],"2026-11-10":[25698.94,7679.16],"2026-11-11":[24646.59,7361.15],"2026-11-12":[28123.69,7261.1],"2026-11-13":[30396.83,7000.01],"2026-11-14":[32717.35,6627.2],"2026-11-15":[33690.15,6386.89],"2026-11-16":[34762.16,7433.53],"2026-11-17":[35135.71,7318.52],"2026-11-18":[34717.91,7247.16],"2026-11-19":[29557.78,6290.06],"2026-11-20":[31198.73,7389.5],"2026-11-21":[26970.24,6861.55],"2026-11-22":[27020.14,6629.65],"2026-11-23":[30451,7477.15],"2026-11-24":[30504.66,7332.36],"2026-11-25":[30435.65,7117.33],"2026-11-26":[27546.3,7463.93],"2026-11-27":[29753.8,6948.53],"2026-11-28":[25547.89,7513.27],"2026-11-29":[24061.84,6738.23],"2026-11-30":[30330.95,7236.64],"2026-12-01":[30375.13,6999.84],"2026-12-02":[32784.66,7248.11],"2026-12-03":[32469.42,10152.22],"2026-12-04":[30651.78,7344.42],"2026-12-05":[32993.92,6704.43],"2026-12-06":[32222.77,6565.94],"2026-12-07":[33136.36,7284.23],"2026-12-08":[34064.21,7432.01],"2026-12-09":[34793.57,7215.86],"2026-12-10":[35114.18,7315.58],"2026-12-11":[34938.05,7547.47],"2026-12-12":[35445.01,6640.74],"2026-12-13":[31968.83,8311.62]};
 const bmsMachineDailyAY1={"2026-11-01":69467.62,"2026-11-02":72644.89,"2026-11-03":72686.06,"2026-11-04":74340.19,"2026-11-05":74728.22,"2026-11-06":73454.09,"2026-11-07":70942.96,"2026-11-08":68174.38,"2026-11-09":72081.67,"2026-11-10":71951.41,"2026-11-11":70599.44,"2026-11-12":70246.92,"2026-11-13":70773.24,"2026-11-14":71078.24,"2026-11-15":68776.68,"2026-11-16":71666.63,"2026-11-17":73072.34,"2026-11-18":73012.97,"2026-11-19":48292.32,"2026-11-20":72105.68,"2026-11-21":69148.53,"2026-11-22":68635.81,"2026-11-23":71353.27,"2026-11-24":72463.19,"2026-11-25":71314.43,"2026-11-26":72438.2,"2026-11-27":71649.83,"2026-11-28":72842.38,"2026-11-29":68326.76,"2026-11-30":68044.78,"2026-12-01":71379.98,"2026-12-02":73238.85,"2026-12-03":72786.93,"2026-12-04":72670.4,"2026-12-05":71169.15,"2026-12-06":69213.7,"2026-12-07":70025.12,"2026-12-08":71648.59,"2026-12-09":71719.29,"2026-12-10":70820.04,"2026-12-11":73798.38,"2026-12-12":71845.17,"2026-12-13":68722.04};
+const bmsAhuDailyAY1={"2026-11-01":4695.89,"2026-11-02":4901.81,"2026-11-03":4761.24,"2026-11-04":5137.58,"2026-11-05":4952.19,"2026-11-06":4915.56,"2026-11-07":5093.9,"2026-11-08":4294.06,"2026-11-09":4795.71,"2026-11-10":4835.99,"2026-11-11":4648.25,"2026-11-12":4602.67,"2026-11-13":4615.27,"2026-11-14":4801.62,"2026-11-15":4468.43,"2026-11-16":4879.86,"2026-11-17":5032.47,"2026-11-18":4895.04,"2026-11-19":4297.45,"2026-11-20":4988.49,"2026-11-21":4618.77,"2026-11-22":4442.17,"2026-11-23":4769.8,"2026-11-24":4881.34,"2026-11-25":4696.42,"2026-11-26":4788,"2026-11-27":4613.21,"2026-11-28":5112.11,"2026-11-29":4504.93,"2026-11-30":4539.73,"2026-12-01":4632.69,"2026-12-02":4891.57,"2026-12-03":6985.68,"2026-12-04":4801.96,"2026-12-05":4741.88,"2026-12-06":4599.46,"2026-12-07":4750.82,"2026-12-08":4961.45,"2026-12-09":4844.23,"2026-12-10":4865.34,"2026-12-11":5147.26,"2026-12-12":4880.76,"2026-12-13":4556.71};
 const bmsDailyVisible=()=>state.granularity==='Month' && (state.scope==='ALL'||state.scope==='AY1');
 const bmsMonthly = {"AY1":{"2026-11":{"days":30,"chiller":917865.24,"compressed_air":204714.5,"ahu":142579.96,"water_system":63503.62,"production_machine":2116313.13},"2026-12":{"days":13,"chiller":430957.89,"compressed_air":96762.47,"ahu":64659.81,"water_system":29444.95,"production_machine":929037.64}}};
 const bmsMatchedPrior = {"AY1":{"2026-12":{"days":13,"chiller":403462.98,"compressed_air":84703,"ahu":62250.12,"water_system":27430.58,"production_machine":932091.09}}};
@@ -1703,9 +1714,40 @@ renderExecutiveSummary=function(){
  by('exec-tou-tbody').querySelectorAll('tr').forEach((row,i)=>{row.cells[0].style.color=i===0?'#fbbf24':'#34d399';row.cells[2].style.color=i===0?'#fbbf24':'#34d399'});
 };
 renderSelectedTimestampBox=function(){
- const p=points[clampIndex(state.activeIndex,points)];if(!p)return;
- by('txt-selected-ts-label').textContent=tr('ค่าข้อมูล ณ จุดเวลาที่เลือก','SELECTED TIMESTAMP VALUES');by('txt-selected-ts-value').textContent=p.label;
- by('snap-metrics-list').innerHTML=getVisiblePlants().map(plant=>{const key={AY1:'ay1',RX2:'rx2',RX3:'rx3'}[plant],v=p[key+'Grid'],b=p[key+'Base'],d=v!=null&&b!=null?v-b:null;return '<div class="evidence-row"><strong style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid:</strong><span class="evidence-value">'+num(v)+' MWh'+(d==null?'':'<span class="evidence-delta" style="color:'+(d>0?'#fbbf24':'#34d399')+'">('+(d>0?'+':'')+num(d)+')</span>')+'</span></div>'}).join('')+'<div class="evidence-footer"><span>Temp: <b style="color:#7dd3fc">'+num(p.tempC)+' °C</b></span><span>Solar AY1: <b style="color:#34d399">'+num(p.solarAY1,0)+' kWh</b></span></div><div class="evidence-footer"><span>Good Pass: <b>'+num(p.goodPass,0)+' pcs</b></span><span>'+tr('ไฟเครื่องจักร','Machine')+': <b>'+num(p.machineKwh)+' kWh</b></span></div>';
+ const p=points[clampIndex(state.activeIndex,points)];
+ const box=by('snap-metrics-list');
+ by('txt-selected-ts-label').textContent=tr('ค่าข้อมูล ณ จุดเวลาที่เลือก','SELECTED TIMESTAMP VALUES');
+ by('txt-selected-ts-value').textContent=p?.label??'—';
+ if(!p){box.innerHTML='';return;}
+ const qty=(v,unit,d)=>Number.isFinite(v)?num(v,d)+' '+unit:'—';
+ const metric=(key,label,v,unit,d=0,color='')=>'<div class="snapshot-metric" data-metric="'+key+'"><span>'+label+'</span><b'+(color?' style="color:'+color+'"':'')+'>'+qty(v,unit,d)+'</b></div>';
+ const group=(items)=>'<div class="evidence-footer snapshot-metric-grid">'+items.join('')+'</div>';
+ const plants=getVisiblePlants(),ay1=plants.includes('AY1');
+ const grid=plants.map(plant=>{
+   const key={AY1:'ay1',RX2:'rx2',RX3:'rx3'}[plant];
+   const v=p[key+'Grid'],b=p[key+'Base'];
+   const d=state.showBaseline&&Number.isFinite(v)&&Number.isFinite(b)?v-b:null;
+   return '<div class="evidence-row"><strong style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid:</strong><span class="evidence-value">'+qty(v,'MWh',1)+(d==null?'':'<span class="evidence-delta" style="color:'+(d>0?'#fbbf24':'#34d399')+'">('+(d>0?'+':'')+num(d)+')</span>')+'</span></div>';
+ }).join('');
+ const other=[metric('temp','Temp',p.tempC,'°C',1,'#7dd3fc')];
+ if(ay1)other.push(metric('solar','Solar AY1',p.solarAY1,'kWh',0,'#34d399'));
+ if(ay1&&state.showTotalLoad)other.push(metric('site-load',tr('โหลดรวม AY1','AY1 site load'),p.ay1Total,'MWh',1));
+ const bms=bmsDailyVisible();
+ const output=bms?p.ay1GoodPass:p.goodPass;
+ const machine=bms?p.ay1MachineKwh:p.machineKwh;
+ const equipment=bms?[
+   metric('chiller','Chiller',p.ay1ChillerKwh,'kWh',2),
+   metric('ahu','AHU',p.ay1AhuKwh,'kWh',2,'#C4B5FD'),
+   metric('air','Air Comp',p.ay1AirKwh,'kWh',2)
+ ]:[
+   metric('chiller','Chiller',p.chillerKW,'kW',1),
+   metric('air','Air Comp',p.compAirKW,'kW',1)
+ ];
+ const production=[metric('output',bms?'Good Pass AY1':'Good Pass',output,'pcs',0,'#38BDF8')];
+ if(bms||Number.isFinite(machine))production.push(metric('machine',bms?tr('ไฟเครื่องผลิต AY1','AY1 machine power'):tr('ไฟเครื่องผลิต','Machine power'),machine,'kWh',2,'#FBBF24'));
+ if(bms)production.push(metric('intensity',tr('ไฟเครื่องผลิต / 1,000 ชิ้น','Machine kWh / 1,000 pcs'),output>0&&Number.isFinite(machine)?machine*1000/output:null,'kWh',0));
+ const equipmentLabel=bms?'<div class="mt-2 text-[10px] text-energy-slate">'+tr('BMS เฉพาะ AY1 · ยอดรายวัน','AY1 BMS only · daily totals')+'</div>':'';
+ box.innerHTML=grid+group(other)+equipmentLabel+group(equipment)+group(production);
 };
 const aiBeforeStyle=renderAiPanel;
 renderAiPanel=function(){aiBeforeStyle();by('txt-ai-mode-badge').dataset.locked=String(state.isLocked)};
