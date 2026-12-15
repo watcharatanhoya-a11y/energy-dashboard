@@ -886,7 +886,7 @@ html,body{background:#0b1423;color:#e8eef5}
 
     function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx, combo=null, extra=null) {
       const W = 900;
-      const H = combo ? 126 : 98;
+      const H = combo ? 126 : extra?.axis ? 140 : 98;
       const padX = 22;
       const padTop = 14;
       const padBot = 14;
@@ -901,8 +901,8 @@ html,body{background:#0b1423;color:#e8eef5}
         if (state.showTotalLoad && totalKey && p[totalKey] !== null && p[totalKey] !== undefined) validVals.push(p[totalKey]);
       });
 
-      const minVal = combo ? combo.lineMin : validVals.length ? Math.min(...validVals) * 0.94 : 0;
-      const maxVal = combo ? combo.lineMax : validVals.length ? Math.max(...validVals) * 1.05 : 100;
+      const minVal = extra?.axis ? extra.axis.min : combo ? combo.lineMin : validVals.length ? Math.min(...validVals) * 0.94 : 0;
+      const maxVal = extra?.axis ? extra.axis.max : combo ? combo.lineMax : validVals.length ? Math.max(...validVals) * 1.05 : 100;
       const span = Math.max(1e-6, maxVal - minVal);
 
       const xAt = idx => {
@@ -912,7 +912,7 @@ html,body{background:#0b1423;color:#e8eef5}
       const yAt = val => padTop + (1 - (val - minVal) / span) * plotH;
 
       // Subtle horizontal gridlines
-      const gridYs = combo ? combo.lineTicks.map(yAt) : [0.2, 0.5, 0.8].map(frac => padTop + frac * plotH);
+      const gridYs = extra?.axis ? extra.axis.ticks.map(yAt) : combo ? combo.lineTicks.map(yAt) : [0.2, 0.5, 0.8].map(frac => padTop + frac * plotH);
       const gridSvg = gridYs.map(gy => {
         return `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="#1E2E4A" stroke-width="0.8" stroke-dasharray="2 3" />`;
       }).join('');
@@ -1043,7 +1043,7 @@ html,body{background:#0b1423;color:#e8eef5}
         : '';
 
       return `
-        <svg class="sync-chart-svg" ${combo?`style="height:${H}px"`:''} viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" data-role="sync-svg">
+        <svg class="sync-chart-svg" ${(combo||extra?.axis)?`style="height:${H}px"`:''} viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" data-role="sync-svg">
           ${gridSvg}
           ${highlightSvg}
           ${baseSvg}
@@ -1208,6 +1208,15 @@ html,body{background:#0b1423;color:#e8eef5}
       };
 
       const weatherVal = v=>Number.isFinite(v)?v.toFixed(1)+' °C':'—';
+      const tempVals = data.filter(p=>!p.isFuture).flatMap(p=>[p.tempC,p.tempWetC]).filter(Number.isFinite);
+      const tempAxis = bmsOutdoorVisible()&&tempVals.length ? (()=>{
+        const low = Math.min(...tempVals), high = Math.max(...tempVals);
+        const step = Math.max(1,Math.ceil((high-low+1)/6));
+        const min = Math.floor((low-0.5)/step)*step;
+        const max = Math.ceil((high+0.5)/step)*step;
+        const ticks = Array.from({length:1+Math.round((max-min)/step)},(_,i)=>min+i*step);
+        return {min,max,ticks};
+      })() : null;
       const row2Html = bmsOutdoorVisible() ? `
         <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-1.5" data-row="tempC">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1222,7 +1231,10 @@ html,body{background:#0b1423;color:#e8eef5}
               <div class="text-[11px] font-bold text-sky-300 mt-1">Ambient</div>
               <div class="font-mono text-xs text-white">${weatherVal(activePt?.tempC)}</div>
             </div>
-            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'tempC','tempBase',null,CONTEXT_SERIES_COLORS.temp,activeIdx,null,{key:'tempWetC',color:'#5EEAD4'})}</div>
+            <div class="relative flex-1 min-w-0 px-1">
+              ${tempAxis ? `<div class="absolute top-0 right-full h-full pointer-events-none text-right text-[10px] font-mono text-slate-300 z-10" data-temp-axis aria-label="°C">${tempAxis.ticks.map(v=>`<span class="absolute right-1 -translate-y-1/2" style="top:${(14+(1-(v-tempAxis.min)/(tempAxis.max-tempAxis.min))*112)/140*100}%">${v}</span>`).join('')}</div>` : ''}
+              ${buildRowSvg(data,'tempC','tempBase',null,CONTEXT_SERIES_COLORS.temp,activeIdx,null,{key:'tempWetC',color:'#5EEAD4',axis:tempAxis})}
+            </div>
           </div>
           <p class="text-[10.5px] text-energy-slate">${data.some(p=>Number.isFinite(p.tempWetC))
             ?tr('แสดงเพื่อเทียบแนวโน้ม · หน่วยอ้างอิง Ambient °F → °C, Wet Bulb °C; ยังไม่ยืนยันเวลาตัดวัน','Trend preview · assumed source units: Ambient °F → °C, Wet Bulb °C; daily cutoff unverified')
