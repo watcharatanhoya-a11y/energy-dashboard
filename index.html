@@ -884,7 +884,7 @@ html,body{background:#0b1423;color:#e8eef5}
       return {lineMin,lineMax,lineTicks};
     }
 
-    function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx, combo=null) {
+    function buildRowSvg(points, seriesKey, baseKey, totalKey, color, activeIdx, combo=null, extra=null) {
       const W = 900;
       const H = combo ? 126 : 98;
       const padX = 22;
@@ -895,6 +895,7 @@ html,body{background:#0b1423;color:#e8eef5}
 
       const validVals = [];
       points.forEach(p => {
+        if (extra && !p.isFuture && Number.isFinite(p[extra.key])) validVals.push(p[extra.key]);
         if (p[seriesKey] !== null && p[seriesKey] !== undefined) validVals.push(p[seriesKey]);
         if (state.showBaseline && p[baseKey] !== null && p[baseKey] !== undefined) validVals.push(p[baseKey]);
         if (state.showTotalLoad && totalKey && p[totalKey] !== null && p[totalKey] !== undefined) validVals.push(p[totalKey]);
@@ -951,6 +952,24 @@ html,body{background:#0b1423;color:#e8eef5}
         });
         if (segment.length) segments.push(segment.join(' '));
         return '<g data-series="good-pass-line">' + segments.map(d=>`<path d="${d}" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + dots.join('') + '</g>';
+      })() : '';
+
+      // A separate measured series on the same °C scale, independent of baseline toggles.
+      const extraSvg = extra ? (() => {
+        const paths = [], dots = [];
+        let path = [];
+        points.forEach((p,i) => {
+          const v = p[extra.key];
+          if(p.isFuture || !Number.isFinite(v)){
+            if(path.length) paths.push(path.join(' '));
+            path=[]; return;
+          }
+          const x=xAt(i).toFixed(1), y=yAt(v).toFixed(1);
+          path.push(`${path.length?'L':'M'}${x},${y}`);
+          dots.push(`<circle cx="${x}" cy="${y}" r="${i===safeIdx?4:2}" fill="#0B1423" stroke="${extra.color}" stroke-width="1.6" />`);
+        });
+        if(path.length) paths.push(path.join(' '));
+        return '<g data-series="'+extra.key+'">'+paths.map(d=>`<path d="${d}" fill="none" stroke="${extra.color}" stroke-width="2.4" stroke-linejoin="round" />`).join('')+dots.join('')+'</g>';
       })() : '';
 
       // Baseline dashed line
@@ -1031,6 +1050,7 @@ html,body{background:#0b1423;color:#e8eef5}
           ${totalSvg}
           ${outputSvg}
           ${lineSvg}
+          ${extraSvg}
           ${nodesSvg}
           ${activeDotHighlight}
         </svg>
@@ -1187,7 +1207,28 @@ html,body{background:#0b1423;color:#e8eef5}
         `;
       };
 
-      const row2Html = renderSingleBandRow(
+      const weatherVal = v=>Number.isFinite(v)?v.toFixed(1)+' °C':'—';
+      const row2Html = bmsOutdoorVisible() ? `
+        <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-1.5" data-row="tempC">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold text-white">${t.row2Title}</h3>
+            <span class="text-[10.5px] text-energy-slate">${tr('AY1 · BMS Wet-temp · วันที่ตามรายงาน','AY1 · BMS Wet-temp · Report dates')}</span>
+          </div>
+          <div class="relative flex items-center bg-navy-950/75 border border-navy-700/80 rounded-lg overflow-hidden">
+            ${floatingBadgeHtml}
+            <div class="w-[116px] shrink-0 px-2.5 py-2 border-r border-navy-700/70 flex flex-col justify-center">
+              <div class="text-[11px] font-bold text-teal-300">Wet Bulb</div>
+              <div class="font-mono text-xs text-white">${weatherVal(activePt?.tempWetC)}</div>
+              <div class="text-[11px] font-bold text-sky-300 mt-1">Ambient</div>
+              <div class="font-mono text-xs text-white">${weatherVal(activePt?.tempC)}</div>
+            </div>
+            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'tempC','tempBase',null,CONTEXT_SERIES_COLORS.temp,activeIdx,null,{key:'tempWetC',color:'#5EEAD4'})}</div>
+          </div>
+          <p class="text-[10.5px] text-energy-slate">${data.some(p=>Number.isFinite(p.tempWetC))
+            ?tr('แสดงเพื่อเทียบแนวโน้ม · หน่วยอ้างอิง Ambient °F → °C, Wet Bulb °C; ยังไม่ยืนยันเวลาตัดวัน','Trend preview · assumed source units: Ambient °F → °C, Wet Bulb °C; daily cutoff unverified')
+            :tr('ยังไม่มีข้อมูล Temp จาก BMS ในเดือนนี้','No BMS temperature data for this month')}</p>
+        </section>
+      ` : renderSingleBandRow(
         t.row2Title,
         t.row2Badge,
         'bg-navy-800 text-sky-300 border border-navy-700',
@@ -1623,6 +1664,11 @@ function prepare(){
  const sum=(key,m)=>{let a=getVisiblePlants().map(p=>value(key,p,m));return a.every(v=>v!=null)?a.reduce((x,y)=>x+y,0):null};
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
+ if(bmsOutdoorVisible()){
+   const wx=bmsOutdoorAY1[key];
+   // Report has no unit headers. Ambient range is consistent with °F; WET with °C.
+   r.tempC=wx ? (wx[0]-32)*5/9 : null;r.tempWetC=wx?.[1]??null;r.tempBase=null;
+ }
  if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1AhuKwh=bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
  // The evidence card total always covers all plants, independently of the plant filter.
  const totalParts=['AY1','RX2','RX3'].map(p=>seriesRow(key,p,'grid_kwh')).concat(seriesRow(key,'AY1','solar_kwh'));
@@ -1679,6 +1725,9 @@ renderAiPanel=function(){let t=I18N[state.lang];by('txt-ai-title').textContent=t
 const bmsDailyAY1={"2026-11-01":[30782.54,5053.31],"2026-11-02":[33465.31,5858.89],"2026-11-03":[34366.94,5723.25],"2026-11-04":[33698.96,5900.27],"2026-11-05":[34158.19,5121.82],"2026-11-06":[33490.79,6364.31],"2026-11-07":[30326.61,6980.45],"2026-11-08":[31499.31,7089.55],"2026-11-09":[32808.28,7309.73],"2026-11-10":[25698.94,7679.16],"2026-11-11":[24646.59,7361.15],"2026-11-12":[28123.69,7261.1],"2026-11-13":[30396.83,7000.01],"2026-11-14":[32717.35,6627.2],"2026-11-15":[33690.15,6386.89],"2026-11-16":[34762.16,7433.53],"2026-11-17":[35135.71,7318.52],"2026-11-18":[34717.91,7247.16],"2026-11-19":[29557.78,6290.06],"2026-11-20":[31198.73,7389.5],"2026-11-21":[26970.24,6861.55],"2026-11-22":[27020.14,6629.65],"2026-11-23":[30451,7477.15],"2026-11-24":[30504.66,7332.36],"2026-11-25":[30435.65,7117.33],"2026-11-26":[27546.3,7463.93],"2026-11-27":[29753.8,6948.53],"2026-11-28":[25547.89,7513.27],"2026-11-29":[24061.84,6738.23],"2026-11-30":[30330.95,7236.64],"2026-12-01":[30375.13,6999.84],"2026-12-02":[32784.66,7248.11],"2026-12-03":[32469.42,10152.22],"2026-12-04":[30651.78,7344.42],"2026-12-05":[32993.92,6704.43],"2026-12-06":[32222.77,6565.94],"2026-12-07":[33136.36,7284.23],"2026-12-08":[34064.21,7432.01],"2026-12-09":[34793.57,7215.86],"2026-12-10":[35114.18,7315.58],"2026-12-11":[34938.05,7547.47],"2026-12-12":[35445.01,6640.74],"2026-12-13":[31968.83,8311.62]};
 const bmsMachineDailyAY1={"2026-11-01":69467.62,"2026-11-02":72644.89,"2026-11-03":72686.06,"2026-11-04":74340.19,"2026-11-05":74728.22,"2026-11-06":73454.09,"2026-11-07":70942.96,"2026-11-08":68174.38,"2026-11-09":72081.67,"2026-11-10":71951.41,"2026-11-11":70599.44,"2026-11-12":70246.92,"2026-11-13":70773.24,"2026-11-14":71078.24,"2026-11-15":68776.68,"2026-11-16":71666.63,"2026-11-17":73072.34,"2026-11-18":73012.97,"2026-11-19":48292.32,"2026-11-20":72105.68,"2026-11-21":69148.53,"2026-11-22":68635.81,"2026-11-23":71353.27,"2026-11-24":72463.19,"2026-11-25":71314.43,"2026-11-26":72438.2,"2026-11-27":71649.83,"2026-11-28":72842.38,"2026-11-29":68326.76,"2026-11-30":68044.78,"2026-12-01":71379.98,"2026-12-02":73238.85,"2026-12-03":72786.93,"2026-12-04":72670.4,"2026-12-05":71169.15,"2026-12-06":69213.7,"2026-12-07":70025.12,"2026-12-08":71648.59,"2026-12-09":71719.29,"2026-12-10":70820.04,"2026-12-11":73798.38,"2026-12-12":71845.17,"2026-12-13":68722.04};
 const bmsAhuDailyAY1={"2026-11-01":4695.89,"2026-11-02":4901.81,"2026-11-03":4761.24,"2026-11-04":5137.58,"2026-11-05":4952.19,"2026-11-06":4915.56,"2026-11-07":5093.9,"2026-11-08":4294.06,"2026-11-09":4795.71,"2026-11-10":4835.99,"2026-11-11":4648.25,"2026-11-12":4602.67,"2026-11-13":4615.27,"2026-11-14":4801.62,"2026-11-15":4468.43,"2026-11-16":4879.86,"2026-11-17":5032.47,"2026-11-18":4895.04,"2026-11-19":4297.45,"2026-11-20":4988.49,"2026-11-21":4618.77,"2026-11-22":4442.17,"2026-11-23":4769.8,"2026-11-24":4881.34,"2026-11-25":4696.42,"2026-11-26":4788,"2026-11-27":4613.21,"2026-11-28":5112.11,"2026-11-29":4504.93,"2026-11-30":4539.73,"2026-12-01":4632.69,"2026-12-02":4891.57,"2026-12-03":6985.68,"2026-12-04":4801.96,"2026-12-05":4741.88,"2026-12-06":4599.46,"2026-12-07":4750.82,"2026-12-08":4961.45,"2026-12-09":4844.23,"2026-12-10":4865.34,"2026-12-11":5147.26,"2026-12-12":4880.76,"2026-12-13":4556.71};
+// Wet-temp report timestamps are shown as labeled; the daily boundary is not verified.
+const bmsOutdoorAY1={"2026-11-01":[85.6,26.9],"2026-11-02":[83.6,24.8],"2026-11-03":[84.5,26.1],"2026-11-04":[85.4,26.7],"2026-11-05":[81.7,26.1],"2026-11-06":[84.2,26.2],"2026-11-07":[84.5,26.3],"2026-11-08":[79.4,24.3],"2026-11-09":[84.3,26.6],"2026-11-10":[85.6,25.6],"2026-11-11":[81.6,21.7],"2026-11-12":[79.6,22.8],"2026-11-13":[81.8,24.4],"2026-11-14":[84.3,25.6],"2026-11-15":[83.5,26.5],"2026-11-16":[86,27],"2026-11-17":[86.2,27.1],"2026-11-18":[85.7,26.9],"2026-11-19":[88.2,27.1],"2026-11-20":[88.1,26],"2026-11-21":[86.4,25.2],"2026-11-22":[84.8,24],"2026-11-23":[85.5,24.5],"2026-11-24":[87.3,25.9],"2026-11-25":[87.2,24.9],"2026-11-26":[85.2,25.1],"2026-11-27":[84.4,24.2],"2026-11-28":[86.3,25.3],"2026-11-29":[84.9,22.4],"2026-11-30":[83.7,22.6]};
+const bmsOutdoorVisible=()=>state.granularity==='Month' && ['ALL','AY1'].includes(state.scope) && /^2026-(11|12)/.test(anchor);
 const bmsDailyVisible=()=>state.granularity==='Month' && (state.scope==='ALL'||state.scope==='AY1');
 const bmsMonthly = {"AY1":{"2026-11":{"days":30,"chiller":917865.24,"compressed_air":204714.5,"ahu":142579.96,"water_system":63503.62,"production_machine":2116313.13},"2026-12":{"days":13,"chiller":430957.89,"compressed_air":96762.47,"ahu":64659.81,"water_system":29444.95,"production_machine":929037.64}}};
 const bmsMatchedPrior = {"AY1":{"2026-12":{"days":13,"chiller":403462.98,"compressed_air":84703,"ahu":62250.12,"water_system":27430.58,"production_machine":932091.09}}};
@@ -1743,7 +1792,10 @@ renderSelectedTimestampBox=function(){
    const d=state.showBaseline&&Number.isFinite(v)&&Number.isFinite(b)?v-b:null;
    return '<div class="evidence-row"><strong style="color:'+PLANT_COLORS[plant]+'">'+plant+' Grid:</strong><span class="evidence-value">'+qty(v,'MWh',1)+(d==null?'':'<span class="evidence-delta" style="color:'+(d>0?'#fbbf24':'#34d399')+'">('+(d>0?'+':'')+num(d)+')</span>')+'</span></div>';
  }).join('');
- const other=[metric('temp','Temp',p.tempC,'°C',1,'#7dd3fc')];
+ const other=bmsOutdoorVisible() ? [
+   metric('temp','Ambient',p.tempC,'°C',1,'#7dd3fc'),
+   metric('wet-bulb','Wet Bulb',p.tempWetC,'°C',1,'#5eead4')
+ ] : [metric('temp','Temp',p.tempC,'°C',1,'#7dd3fc')];
  if(ay1)other.push(metric('solar','Solar AY1',p.solarAY1,'kWh',0,'#34d399'));
  other.push(metric('grid-total-plus-solar','Grid Total + Solar',p.gridTotalPlusSolar,'MWh',1));
  const bms=bmsDailyVisible();
