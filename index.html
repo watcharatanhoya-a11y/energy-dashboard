@@ -1682,7 +1682,7 @@ function prepare(){
    const wx=bmsOutdoorAY1[key];
    r.tempC=wx?.[0]??null;r.tempWetC=wx?.[1]??null;r.tempBase=null;
  }
- if(bmsDailyVisible()){const v=bmsDailyAY1[key];r.ay1ChillerKwh=v?.[0]??null;r.ay1AirKwh=v?.[1]??null;r.ay1AhuKwh=bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
+ if(bmsDailyVisible()){const v=bmsDailyAY1[key], ext=ay1Feed?.get(key);r.ay1ChillerKwh=ext?.chiller??v?.[0]??null;r.ay1AirKwh=ext?.compressed_air??v?.[1]??null;r.ay1AhuKwh=ext?.ahu??bmsAhuDailyAY1[key]??null;r.ay1MachineKwh=ext?.production_machine??bmsMachineDailyAY1[key]??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope==='AY1'&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
  // The evidence card total always covers all plants, independently of the plant filter.
  const totalParts=['AY1','RX2','RX3'].map(p=>seriesRow(key,p,'grid_kwh')).concat(seriesRow(key,'AY1','solar_kwh'));
  const starts=totalParts[0]?.bucket_start,ends=totalParts[0]?.bucket_end;
@@ -1759,7 +1759,17 @@ function renderAy1BmsMonthly(){
  const fields=[['Chiller','chiller'],['Air Comp','compressed_air'],['AHU','ahu'],['Water (BMS)','water_system'],[tr('เครื่องผลิตรวม','Total production machines'),'production_machine']];
  const fmt=v=>v==null?'—':num(v,2);
  const parts=['AY1','RX2','RX3'].map(plant=>{
-   const cur=bmsMonthly[plant]?.[mo], prev=bmsMatchedPrior[plant]?.[mo];
+   const base=bmsMonthly[plant]?.[mo], basePrior=bmsMatchedPrior[plant]?.[mo];
+   let cur=base, prev=basePrior;
+   if (plant==='AY1' && mo==='2026-12' && ay1Feed?.size >= (base?.days ?? 0)) {
+     const sum=key=>Array.from(ay1Feed.values()).reduce((acc,row)=>acc+row[key],0);
+     cur={days:ay1Feed.size,...Object.fromEntries(fields.map(([,key])=>[key,sum(key)]))};
+     if (basePrior?.days !== cur.days) {
+       const priorDates=Array.from({length:cur.days},(_,i)=>previous+'-'+String(i+1).padStart(2,'0'));
+       const sumPrior=values=>values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;
+       prev={days:cur.days,chiller:sumPrior(priorDates.map(d=>bmsDailyAY1[d]?.[0])),compressed_air:sumPrior(priorDates.map(d=>bmsDailyAY1[d]?.[1])),ahu:sumPrior(priorDates.map(d=>bmsAhuDailyAY1[d])),production_machine:sumPrior(priorDates.map(d=>bmsMachineDailyAY1[d])),water_system:null};
+     }
+   }
    const title='<h3 class="text-sm font-bold text-white">'+plant+'</h3>';
    if(!cur)return '<div class="rounded-lg border border-navy-700 p-3">'+title+'<p class="mt-1 text-xs text-energy-slate">'+tr('ยังไม่มีรายงาน BMS สำหรับเดือนนี้','No BMS report for this month')+'</p></div>';
    const cutoff=Number.isFinite(cur.days)?cur.days:0;
@@ -1770,7 +1780,7 @@ function renderAy1BmsMonthly(){
    }).join('');
    return '<div class="rounded-lg border border-navy-700 p-3">'+title+'<div class="overflow-x-auto"><table class="w-full min-w-[300px] text-xs">'+cols+'<tbody>'+lines+'</tbody></table></div></div>';
  }).join('');
- el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าแยกระบบรายเดือน · BMS','Monthly electricity by system · BMS')+' (kWh)</h2><p class="mb-2 text-xs text-energy-slate">'+tr('เทียบช่วงวันเดียวกันของเดือนก่อน ไม่บวกเข้ากับยอด Grid หรือ Solar · แถว 00:00 นับเป็นวันก่อน','Compared with the same days last month. Separate from Grid and Solar totals. The midnight reading is assigned to the previous day.')+'</p>'+(mo==='2026-12'?'<p class="mb-2 text-xs text-energy-slate">'+tr('Water: ยังไม่มีฐานเดือน พ.ย. ครบ 17 วัน จึงไม่แสดงผลต่าง','Water: the 17-day November comparison is not available.')+'</p>':'')+'<div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-2">'+parts+'</div>';
+ el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าแยกระบบรายเดือน · BMS','Monthly electricity by system · BMS')+' (kWh)</h2><p class="mb-2 text-xs text-energy-slate">'+tr('เทียบช่วงวันเดียวกันของเดือนก่อน ไม่บวกเข้ากับยอด Grid หรือ Solar · แถว 00:00 นับเป็นวันก่อน','Compared with the same days last month. Separate from Grid and Solar totals. The midnight reading is assigned to the previous day.')+'</p>'+(mo==='2026-12'?'<p class="mb-2 text-xs text-energy-slate">'+tr('Water: ยังไม่มีฐานเดือน พ.ย. ครบช่วงเทียบ จึงไม่แสดงผลต่าง','Water: November data for the matching period is not available.')+'</p>':'')+'<div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-2">'+parts+'</div>';
  if(state.drawerOpen)drawer.style.maxHeight=Math.max(900,drawer.scrollHeight+32)+'px';
 }
 renderAll=function(){if(!raw)return;prepare();renderHeaderAndControls();renderExecutiveSummary();renderCharts();renderAiPanel();renderAy1BmsMonthly()};
@@ -1946,6 +1956,7 @@ function showLoadError() {
 
 async function loadLive() {
   if (busy) return;
+  refreshAy1BmsFeed();
   busy = true;
   by('live-status').textContent = tr('กำลังโหลดข้อมูล…', 'Loading data…');
   const controller = new AbortController();
@@ -1991,6 +2002,42 @@ const fallbackFindings = [{"finding_id": "NOV-TOU", "period": "2026-11", "scope"
 function activeSelection(manifest) {
   return state.granularity === 'Year' ? 'year' : (anchor || manifest.latest_available_day || manifest.latest_grid_actual_day).slice(0,7);
 }
+let ay1Feed = null, ay1FeedCheckedAt = 0, ay1FeedPending = null;
+function readAy1BmsFeed(doc) {
+  if (doc?.schema !== 1 || doc.plant !== 'AY1' || doc.source !== 'BMS' || doc.units !== 'kWh' || doc.timezone !== 'Asia/Bangkok' || doc.month !== '2026-12' || !Array.isArray(doc.daily) || doc.daily.length < 17 || doc.daily.length > 31) throw new Error('Invalid AY1 BMS feed');
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const rows = new Map();
+  for (const item of doc.daily) {
+    const {date} = item ?? {};
+    if (typeof date !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0,10) !== date || date >= today || rows.has(date) || date !== doc.month+'-'+String(rows.size+1).padStart(2,'0')) throw new Error('Invalid AY1 BMS date');
+    const clean = {};
+    for (const [key, source] of Object.entries({chiller:'chiller',compressed_air:'air_comp',ahu:'ahu',water_system:'water',production_machine:'production'})) {
+      const value = item[source];
+      if (!Number.isFinite(value) || value < 0) throw new Error('Invalid AY1 BMS value');
+      clean[key] = value;
+    }
+    rows.set(date, clean);
+  }
+  if ([...rows.keys()].at(-1) !== doc.complete_through) throw new Error('Invalid AY1 BMS cutoff');
+  return rows;
+}
+function refreshAy1BmsFeed(){
+  if (ay1FeedPending || Date.now() - ay1FeedCheckedAt < 60000) return;
+  ay1FeedCheckedAt = Date.now();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5500);
+  ay1FeedPending = fetchDataset('./bms-ay1.json', ctl.signal).then(readAy1BmsFeed).then(rows=>{
+    ay1Feed = rows;
+    if (raw) dashboardRender();
+  }).catch(error=>{
+    console.warn('AY1 BMS feed unavailable; keeping last available BMS data',error);
+  }).finally(()=>{
+    clearTimeout(timer);
+    ay1FeedPending = null;
+  });
+}
+
 async function fetchDataset(path, signal) {
   const response = await fetch(path, { cache:'no-store', signal });
   if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status + ' / ' + path), {status:response.status});
