@@ -1,0 +1,90 @@
+name: Sync AY1 BMS aggregate feed
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23,53 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ay1-bms-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate and publish the AY1 aggregate feed
+        env:
+          BMS_AGGREGATE_FEED_ID: 1lzEcbAVg6I6zEDvhmZxJE0XhbBuvSuco
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            python - <<'PY'
+          import datetime as dt
+          import json
+          import math
+          import os
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          fields = ("chiller", "ahu", "air_comp", "water", "production")
+          fixed = {"schema": 1, "plant": "AY1", "source": "BMS", "units": "kWh",
+                   "timezone": "Asia/Bangkok", "month": "2026-12"}
+          file_id = os.environ["BMS_AGGREGATE_FEED_ID"]
+          req = Request(f"https://drive.google.com/uc?export=download&id={file_id}",
+                        headers={"User-Agent": "Energy Dashboard AY1 BMS publisher"})
+          with urlopen(req, timeout=35) as response:
+              raw = response.read(100001)
+          if len(raw) > 100000:
+              raise ValueError("Feed exceeds size limit")
+          doc = json.loads(raw.decode("utf-8-sig"))
+          if any(doc.get(key) != value for key, value in fixed.items()) or type(doc.get("schema")) is not int:
+              raise ValueError("Invalid feed metadata")
+          if not isinstance(doc.get("daily"), list) or not 20 <= len(doc["daily"]) <= 31:
+              raise ValueError("Feed is not a complete December aggregate")
+          today = dt.datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
+          rows = []
+          for day, supplied in enumerate(doc["daily"], start=1):
+              date = f"2026-12-{day:02d}"
+              if not isinstance(supplied, dict) or supplied.get("date") != date or date >= today:
+                  raise ValueError("Gap, duplicate, or unclosed Bangkok day")
+              row = {"date": date}
+              for key in fields:
+                  v = supplied.get(key)
+                  if type(v) not in (int, float) or not math.isfinite(v) or v < 0:
+                      raise ValueError("Invalid daily kWh")
+                  row[key] = v
+              rows.append(row)
+          through = rows[-1]["date"]
+          if doc.get("complete_through") != through:
+              raise ValueError("Cutoff does not match the final row")
+          dest = Path("bms-ay1.json")
+          existing = json.loads(dest.read_text(encoding="utf-8"))
+          if through < existing["complete_through"]:
+              raise ValueError("Refusing to regress the cutoff")
+          payload = {**fixed, "complete_through": through, "daily": rows}
+          if payload != existing:
+              dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                              encoding="utf-8")
+          PY
+            git add -- bms-ay1.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Update AY1 BMS daily aggregates"
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          echo "Could not push AY1 BMS feed without conflicts" >&2
+          exit 1
