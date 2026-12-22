@@ -5,7 +5,7 @@
   "units": "kWh",
   "timezone": "Asia/Bangkok",
   "month": "2026-12",
-  "complete_through": "2026-12-20",
+  "complete_through": "2026-12-21",
   "daily": [
     {
       "date": "2026-12-01",
@@ -60,7 +60,7 @@
       "chiller": 33136.36,
       "ahu": 4750.82,
       "air_comp": 7284.23,
-      "water": 1986,
+      "water": 1986.0,
       "production": 70025.12
     },
     {
@@ -115,7 +115,7 @@
       "date": "2026-12-14",
       "chiller": 35168.35,
       "ahu": 7689.19,
-      "air_comp": 10623,
+      "air_comp": 10623.0,
       "water": 3512.06,
       "production": 71831.29
     },
@@ -163,9 +163,17 @@
       "date": "2026-12-20",
       "chiller": 26457.72,
       "ahu": 7428.99,
-      "air_comp": 15279,
+      "air_comp": 15279.0,
       "water": 3215.6,
       "production": 78232.48
+    },
+    {
+      "date": "2026-12-21",
+      "chiller": 21423.57,
+      "ahu": 7461.58,
+      "air_comp": 13673.7,
+      "water": 3546.33,
+      "production": 79075.83
     }
   ]
 }
