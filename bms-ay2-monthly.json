@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "source": "AY2_Monthly",
+  "units": "kWh",
+  "timezone": "Asia/Bangkok",
+  "plants": {
+    "RX2": {
+      "daily": [
+        {
+          "date": "2026-12-01",
+          "chiller": null,
+          "ahu": 7096.75,
+          "air_comp": 14973.32,
+          "water": 750.09,
+          "production": 41057.9
+        },
+        {
+          "date": "2026-12-02",
+          "chiller": null,
+          "ahu": 7240,
+          "air_comp": 15152.95,
+          "water": 763.19,
+          "production": 41049.95
+        },
+        {
+          "date": "2026-12-03",
+          "chiller": null,
+          "ahu": 7188,
+          "air_comp": 15124.53,
+          "water": 764,
+          "production": 41066.14
+        },
+        {
+          "date": "2026-12-04",
+          "chiller": null,
+          "ahu": 7157,
+          "air_comp": 15090.37,
+          "water": 715.16,
+          "production": 40980.43
+        },
+        {
+          "date": "2026-12-05",
+          "chiller": null,
+          "ahu": 7242.25,
+          "air_comp": 15092.62,
+          "water": 784.68,
+          "production": 40903.82
+        },
+        {
+          "date": "2026-12-06",
+          "chiller": null,
+          "ahu": 7328.5,
+          "air_comp": 15060.12,
+          "water": 731.03,
+          "production": 40638.61
+        },
+        {
+          "date": "2026-12-07",
+          "chiller": null,
+          "ahu": 7414.25,
+          "air_comp": 14940.88,
+          "water": 724.75,
+          "production": 40672.13
+        },
+        {
+          "date": "2026-12-08",
+          "chiller": null,
+          "ahu": 7435.75,
+          "air_comp": 14961.31,
+          "water": 755.1,
+          "production": 40869.27
+        },
+        {
+          "date": "2026-12-09",
+          "chiller": null,
+          "ahu": 7468.5,
+          "air_comp": 14869.11,
+          "water": 763.84,
+          "production": 40455.88
+        },
+        {
+          "date": "2026-12-10",
+          "chiller": null,
+          "ahu": 7463.25,
+          "air_comp": 14966.92,
+          "water": 779.22,
+          "production": 40794.48
+        },
+        {
+          "date": "2026-12-11",
+          "chiller": null,
+          "ahu": 7564.5,
+          "air_comp": 15045.5,
+          "water": 721.5,
+          "production": 40791.32
+        },
+        {
+          "date": "2026-12-12",
+          "chiller": null,
+          "ahu": 7492.5,
+          "air_comp": 15143.37,
+          "water": 718.19,
+          "production": 40985.64
+        },
+        {
+          "date": "2026-12-13",
+          "chiller": null,
+          "ahu": 7470.5,
+          "air_comp": 14916.39,
+          "water": 745.94,
+          "production": 40594.74
+        },
+        {
+          "date": "2026-12-14",
+          "chiller": null,
+          "ahu": 7472,
+          "air_comp": 14949.42,
+          "water": 736.97,
+          "production": 40130.48
+        }
+      ]
+    },
+    "RX3": {
+      "daily": [
+        {
+          "date": "2026-12-01",
+          "chiller": null,
+          "ahu": 8642.19,
+          "air_comp": 10407.75,
+          "water": 709.5,
+          "production": 24057.74
+        },
+        {
+          "date": "2026-12-02",
+          "chiller": null,
+          "ahu": 8582.37,
+          "air_comp": 10484.25,
+          "water": 759.82,
+          "production": 24167.4
+        },
+        {
+          "date": "2026-12-03",
+          "chiller": null,
+          "ahu": 8560.6,
+          "air_comp": 10473.37,
+          "water": 769.16,
+          "production": 24433.12
+        },
+        {
+          "date": "2026-12-04",
+          "chiller": null,
+          "ahu": 8560.68,
+          "air_comp": 10511.5,
+          "water": 798.06,
+          "production": 24643.3
+        },
+        {
+          "date": "2026-12-05",
+          "chiller": null,
+          "ahu": 8578.05,
+          "air_comp": 10526.12,
+          "water": 826.75,
+          "production": 24320.82
+        },
+        {
+          "date": "2026-12-06",
+          "chiller": null,
+          "ahu": 8434.12,
+          "air_comp": 10520.37,
+          "water": 760.38,
+          "production": 23818.25
+        },
+        {
+          "date": "2026-12-07",
+          "chiller": null,
+          "ahu": 8512.78,
+          "air_comp": 10579.5,
+          "water": 760.28,
+          "production": 23991.74
+        },
+        {
+          "date": "2026-12-08",
+          "chiller": null,
+          "ahu": 8599.16,
+          "air_comp": 10685.38,
+          "water": 773.69,
+          "production": 24290.64
+        },
+        {
+          "date": "2026-12-09",
+          "chiller": null,
+          "ahu": 8631.28,
+          "air_comp": 10687.75,
+          "water": 784.94,
+          "production": 24168.94
+        },
+        {
+          "date": "2026-12-10",
+          "chiller": null,
+          "ahu": 8555.24,
+          "air_comp": 10680.88,
+          "water": 803.35,
+          "production": 24486.88
+        },
+        {
+          "date": "2026-12-11",
+          "chiller": null,
+          "ahu": 8572.75,
+          "air_comp": 10694.75,
+          "water": 799.97,
+          "production": 24425.12
+        },
+        {
+          "date": "2026-12-12",
+          "chiller": null,
+          "ahu": 8596.46,
+          "air_comp": 10655.5,
+          "water": 815.5,
+          "production": 24470.6
+        },
+        {
+          "date": "2026-12-13",
+          "chiller": null,
+          "ahu": 8487.59,
+          "air_comp": 10564.25,
+          "water": 854.16,
+          "production": 23891.54
+        },
+        {
+          "date": "2026-12-14",
+          "chiller": null,
+          "ahu": 8653.08,
+          "air_comp": 10617.5,
+          "water": 851.06,
+          "production": 24464.14
+        }
+      ]
+    }
+  }
+}
