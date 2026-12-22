@@ -870,7 +870,7 @@ html,body{background:#0b1423;color:#e8eef5}
 
     // Build SVG line chart with calm visual hierarchy, r=2.1 daily nodes, r=4.6 Amber anomalies, r=5.5 active cursor halo
     function machineKwhAxis(points) {
-      const values=points.filter(p=>!p.isFuture).map(p=>p.ay1MachineKwh).filter(v=>Number.isFinite(v)&&v>=0);
+      const values=points.filter(p=>!p.isFuture).flatMap(p=>[p.ay1MachineKwh,p.partialBmsMachine]).filter(v=>Number.isFinite(v)&&v>=0);
       if(!values.length)return {lineMin:0,lineMax:1000,lineTicks:[]};
       const lo=Math.min(...values),hi=Math.max(...values);
       const range=Math.max(4000,hi-lo);
@@ -969,7 +969,7 @@ html,body{background:#0b1423;color:#e8eef5}
           dots.push(`<circle cx="${x}" cy="${y}" r="${i===safeIdx?4:2}" fill="#0B1423" stroke="${extra.color}" stroke-width="1.6" />`);
         });
         if(path.length) paths.push(path.join(' '));
-        return '<g data-series="'+extra.key+'">'+paths.map(d=>`<path d="${d}" fill="none" stroke="${extra.color}" stroke-width="2.4" stroke-linejoin="round" />`).join('')+dots.join('')+'</g>';
+        return '<g data-series="'+extra.key+'">'+paths.map(d=>`<path d="${d}" fill="none" stroke="${extra.color}" ${extra.dashed?'stroke-dasharray="7 5"':''} stroke-width="2.4" stroke-linejoin="round" />`).join('')+dots.join('')+'</g>';
       })() : '';
 
       // Baseline dashed line
@@ -1174,7 +1174,9 @@ html,body{background:#0b1423;color:#e8eef5}
 
       // Helper for Rows 2–6
       const renderSingleBandRow = (title, badgeText, badgeCls, seriesKey, baseKey, unit, color, valueFormatter) => {
-        const curVal = activePt ? activePt[seriesKey] : null;
+        const partialKey=({ay1ChillerKwh:'partialBmsChiller',ay1AirKwh:'partialBmsAir',ay1AhuKwh:'partialBmsAhu'})[seriesKey];
+        const partial=state.scope==='ALL'&&partialKey&&Number.isFinite(activePt?.[partialKey]);
+        const curVal = activePt?.[seriesKey]??(partial?activePt[partialKey]:null);
         const curBase = activePt ? activePt[baseKey] : null;
         const delta = (curVal !== null && curVal !== undefined && curBase !== null && curBase !== undefined)
           ? (curVal - curBase)
@@ -1196,11 +1198,11 @@ html,body{background:#0b1423;color:#e8eef5}
                 <div class="text-[11px] font-bold truncate" style="color:${color}">${activePt ? activePt.label : ''}</div>
                 <div class="font-mono text-xs sm:text-[13px] font-bold text-white mt-0.5 truncate">${formattedVal}</div>
                 <div class="text-[10px] font-mono mt-0.5 ${deltaCls} truncate">
-                  ${delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(seriesKey === 'tempC' ? 1 : 0)} ${t.vsBaseSuffix}` : (['ay1ChillerKwh','ay1AirKwh','ay1AhuKwh'].includes(seriesKey)?state.scope:t.sharedRefLabel)}
+                  ${delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(seriesKey === 'tempC' ? 1 : 0)} ${t.vsBaseSuffix}` : (['ay1ChillerKwh','ay1AirKwh','ay1AhuKwh'].includes(seriesKey)?(partial?tr('AY1 เท่านั้น','AY1 only'):state.scope):t.sharedRefLabel)}
                 </div>
               </div>
               <div class="flex-1 min-w-0 px-1">
-                ${buildRowSvg(data, seriesKey, baseKey, null, color, activeIdx)}
+                ${buildRowSvg(data, seriesKey, baseKey, null, color, activeIdx,null,state.scope==='ALL'&&partialKey?{key:partialKey,color:'#fbbf24',dashed:true}:null)}
               </div>
             </div>
           </section>
@@ -1254,7 +1256,7 @@ html,body{background:#0b1423;color:#e8eef5}
       );
 
       const monthlyBms = bmsDailyVisible();
-      const bmsBadge = bmsScopeLabel()+' · '+(['RX2','RX3'].includes(state.scope)?'AY2_Daily':'BMS');
+      const bmsBadge = bmsScopeLabel()+' · '+(['RX2','RX3'].includes(state.scope)?'AY2_Daily':'BMS')+(state.scope==='ALL'?tr(' · เส้นประ: AY1 เท่านั้น (ข้อมูล RX2/RX3 ไม่ครบ)',' · dashed: AY1 only (RX2/RX3 coverage incomplete)'):'');
       const bmsUnit = tr('kWh/วัน','kWh/day');
       const row3Html = monthlyBms ? renderSingleBandRow(
         tr('3. พลังงานไฟฟ้า Chiller รายวัน (kWh/วัน)','3. Daily Chiller electricity (kWh/day)'),
@@ -1301,13 +1303,13 @@ html,body{background:#0b1423;color:#e8eef5}
         Math.max(1,Math.ceil(Math.max(...outputValues)*1.05))
       ] : null;
       const {lineMin:kMin,lineMax:kMax,lineTicks:kTicks}=machineKwhAxis(data);
-      const pSel=activePt?.ay1GoodPass,kSel=activePt?.ay1MachineKwh;
-      const intensity=pSel>0&&kSel!=null?kSel*1000/pSel:null;
+      const pSel=activePt?.ay1GoodPass,kSel=activePt?.ay1MachineKwh??activePt?.partialBmsMachine;
+      const intensity=pSel>0&&Number.isFinite(activePt?.ay1MachineKwh)?activePt.ay1MachineKwh*1000/pSel:null;
       const row5Html = monthlyBms ? `
         <section class="bg-navy-900 border border-navy-700 rounded-xl p-3 space-y-1.5" data-row="ay1-production-combo">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xs sm:text-sm font-bold text-white">${tr('5. Good Pass และไฟเครื่องผลิตรายวัน','5. Daily Good Pass and machine electricity')}</h3>
-            <span class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-navy-800 text-sky-300 border border-navy-700">${bmsScopeLabel()}</span>
+            <span class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-navy-800 text-sky-300 border border-navy-700">${bmsScopeLabel()}${state.scope==='ALL'?tr(' · เส้นประไฟเครื่องผลิต: AY1 เท่านั้น',' · dashed machine power: AY1 only'):''}</span>
           </div>
           <div class="flex flex-wrap justify-between text-[11px] gap-x-2">
             <span class="text-sky-300">━ Good Pass (${tr('ชิ้น','pcs')}) · ${outputRange ? num(outputRange[0],0)+'–'+num(outputRange[1],0) : '—'}</span>
@@ -1318,9 +1320,9 @@ html,body{background:#0b1423;color:#e8eef5}
             <div class="w-[116px] shrink-0 px-2.5 py-2 border-r border-navy-700/70">
               <div class="text-[11px] font-bold">${activePt?.label??''}</div>
               <div class="text-[11px] font-mono text-sky-300">${pSel==null?'—':num(pSel,0)+' '+tr('ชิ้น','pcs')}</div>
-              <div class="text-[11px] font-mono text-amber-300">${kSel==null?'—':num(kSel,0)+' kWh'}</div>
+              <div class="text-[11px] font-mono text-amber-300">${kSel==null?'—':num(kSel,0)+' kWh'+(!Number.isFinite(activePt?.ay1MachineKwh)?tr(' · AY1 เท่านั้น',' · AY1 only'):'')}</div>
             </div>
-            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{outputRange,lineMin:kMin,lineMax:kMax,lineTicks:kTicks})}</div>
+            <div class="flex-1 min-w-0 px-1">${buildRowSvg(data,'ay1MachineKwh',null,null,'#FBBF24',activeIdx,{outputRange,lineMin:kMin,lineMax:kMax,lineTicks:kTicks},state.scope==='ALL'?{key:'partialBmsMachine',color:'#fbbf24',dashed:true}:null)}</div>
           </div>
           <div class="text-[11px] text-energy-slate">${tr('ไฟเครื่องผลิตต่อ 1,000 ชิ้น','Machine electricity per 1,000 pcs')}: <strong class="text-white">${intensity==null?'—':num(intensity,0)+' kWh'}</strong></div>
         </section>` : renderSingleBandRow(
@@ -1682,7 +1684,7 @@ function prepare(){
    const wx=bmsOutdoorAY1[key];
    r.tempC=wx?.[0]??null;r.tempWetC=wx?.[1]??null;r.tempBase=null;
  }
- if(bmsDailyVisible()){const b=bmsDay(state.scope,key);r.ay1ChillerKwh=b?.chiller??null;r.ay1AirKwh=b?.air_comp??null;r.ay1AhuKwh=b?.ahu??null;r.bmsWaterKwh=b?.water??null;r.ay1MachineKwh=b?.production??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope===state.scope&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??r.goodPass??null;}
+ if(bmsDailyVisible()){const b=bmsDay(state.scope,key), fallback=state.scope==='ALL'&&!b?bmsDay('AY1',key):null;r.partialBmsChiller=fallback?.chiller??null;r.partialBmsAhu=fallback?.ahu??null;r.partialBmsAir=fallback?.air_comp??null;r.partialBmsMachine=fallback?.production??null;r.partialBmsWater=fallback?.water??null;r.ay1ChillerKwh=b?.chiller??null;r.ay1AirKwh=b?.air_comp??null;r.ay1AhuKwh=b?.ahu??null;r.bmsWaterKwh=b?.water??null;r.ay1MachineKwh=b?.production??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope===state.scope&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??r.goodPass??null;}
  // The evidence card total always covers all plants, independently of the plant filter.
  const totalParts=['AY1','RX2','RX3'].map(p=>seriesRow(key,p,'grid_kwh')).concat(seriesRow(key,'AY1','solar_kwh'));
  const starts=totalParts[0]?.bucket_start,ends=totalParts[0]?.bucket_end;
@@ -1832,17 +1834,18 @@ renderSelectedTimestampBox=function(){
  other.push(metric('grid-total-plus-solar','Grid Total + Solar',p.gridTotalPlusSolar,'MWh',1));
  const bms=bmsDailyVisible();
  const output=bms?p.ay1GoodPass:p.goodPass;
- const machine=bms?p.ay1MachineKwh:p.machineKwh;
+ const machine=bms?(p.ay1MachineKwh??p.partialBmsMachine):p.machineKwh;
+ const partialLabel=(v,fallback)=>!Number.isFinite(v)&&Number.isFinite(fallback)?tr(' · AY1 เท่านั้น',' · AY1 only'):'';
  const equipment=bms?[
-   metric('chiller','Chiller',p.ay1ChillerKwh,'kWh',2),
-   metric('ahu','AHU',p.ay1AhuKwh,'kWh',2,'#C4B5FD'),
-   metric('air','Air Comp',p.ay1AirKwh,'kWh',2),metric('water',tr('น้ำ','Water'),p.bmsWaterKwh,'kWh',2)
+   metric('chiller','Chiller'+partialLabel(p.ay1ChillerKwh,p.partialBmsChiller),p.ay1ChillerKwh??p.partialBmsChiller,'kWh',2),
+   metric('ahu','AHU'+partialLabel(p.ay1AhuKwh,p.partialBmsAhu),p.ay1AhuKwh??p.partialBmsAhu,'kWh',2,'#C4B5FD'),
+   metric('air','Air Comp'+partialLabel(p.ay1AirKwh,p.partialBmsAir),p.ay1AirKwh??p.partialBmsAir,'kWh',2),metric('water',tr('น้ำ','Water')+partialLabel(p.bmsWaterKwh,p.partialBmsWater),p.bmsWaterKwh??p.partialBmsWater,'kWh',2)
  ]:[
    metric('chiller','Chiller',p.chillerKW,'kW',1),
    metric('air','Air Comp',p.compAirKW,'kW',1)
  ];
  const production=[metric('output',bms?'Good Pass · '+state.scope:'Good Pass',output,'pcs',0,'#38BDF8')];
- if(bms||Number.isFinite(machine))production.push(metric('machine',bms?tr('ไฟเครื่องผลิต','Machine power')+' · '+state.scope:tr('ไฟเครื่องผลิต','Machine power'),machine,'kWh',2,'#FBBF24'));
+ if(bms||Number.isFinite(machine))production.push(metric('machine',bms?tr('ไฟเครื่องผลิต','Machine power')+' · '+(partialLabel(p.ay1MachineKwh,p.partialBmsMachine)?tr('AY1 เท่านั้น','AY1 only'):state.scope):tr('ไฟเครื่องผลิต','Machine power'),machine,'kWh',2,'#FBBF24'));
  box.innerHTML=grid+group(other)+group(equipment)+group(production,'snapshot-production-row');
 };
 const aiBeforeStyle=renderAiPanel;
