@@ -1254,7 +1254,7 @@ html,body{background:#0b1423;color:#e8eef5}
       );
 
       const monthlyBms = bmsDailyVisible();
-      const bmsBadge = bmsScopeLabel()+' · BMS';
+      const bmsBadge = bmsScopeLabel()+' · '+(['RX2','RX3'].includes(state.scope)?'AY2_Daily':'BMS');
       const bmsUnit = tr('kWh/วัน','kWh/day');
       const row3Html = monthlyBms ? renderSingleBandRow(
         tr('3. พลังงานไฟฟ้า Chiller รายวัน (kWh/วัน)','3. Daily Chiller electricity (kWh/day)'),
@@ -1682,7 +1682,7 @@ function prepare(){
    const wx=bmsOutdoorAY1[key];
    r.tempC=wx?.[0]??null;r.tempWetC=wx?.[1]??null;r.tempBase=null;
  }
- if(bmsDailyVisible()){const b=bmsDay(state.scope,key);r.ay1ChillerKwh=b?.chiller??null;r.ay1AirKwh=b?.air_comp??null;r.ay1AhuKwh=b?.ahu??null;r.bmsWaterKwh=b?.water??null;r.ay1MachineKwh=b?.production??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope===state.scope&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??null;}
+ if(bmsDailyVisible()){const b=bmsDay(state.scope,key);r.ay1ChillerKwh=b?.chiller??null;r.ay1AirKwh=b?.air_comp??null;r.ay1AhuKwh=b?.ahu??null;r.bmsWaterKwh=b?.water??null;r.ay1MachineKwh=b?.production??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope===state.scope&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??r.goodPass??null;}
  // The evidence card total always covers all plants, independently of the plant filter.
  const totalParts=['AY1','RX2','RX3'].map(p=>seriesRow(key,p,'grid_kwh')).concat(seriesRow(key,'AY1','solar_kwh'));
  const starts=totalParts[0]?.bucket_start,ends=totalParts[0]?.bucket_end;
@@ -1774,7 +1774,7 @@ function renderAy1BmsMonthly(){
    if(plant!=='AY1'){
      const candidates=[...new Set(['RX2','RX3'].flatMap(p=>[...(ay2Feed?.[p]?.keys()??[])]))].filter(d=>d.startsWith(mo+'-')).sort();
      const dates=candidates.filter(d=>bmsDay(plant,d)), rows=dates.map(d=>bmsDay(plant,d));
-     if(dates.length)cur={days:dates.length,range:dates.map(d=>d.slice(-2)).join(', '),chiller:bmsSum(rows,'chiller'),compressed_air:bmsSum(rows,'air_comp'),ahu:bmsSum(rows,'ahu'),water_system:bmsSum(rows,'water'),production_machine:bmsSum(rows,'production')};
+     if(dates.length)cur={days:dates.length,range:dates.length===Number(dates.at(-1).slice(-2))-Number(dates[0].slice(-2))+1?dates[0].slice(-2)+'–'+dates.at(-1).slice(-2):dates.map(d=>d.slice(-2)).join(', '),chiller:bmsSum(rows,'chiller'),compressed_air:bmsSum(rows,'air_comp'),ahu:bmsSum(rows,'ahu'),water_system:bmsSum(rows,'water'),production_machine:bmsSum(rows,'production')};
      prev=null;
    }
    const title='<h3 class="text-sm font-bold text-white">'+(plant==='ALL'?tr('รวม 3 โรงงาน · เฉพาะวันที่ครบ','All 3 plants · common dates only'):plant)+'</h3>';
@@ -1787,7 +1787,7 @@ function renderAy1BmsMonthly(){
    }).join('');
    return '<div class="rounded-lg border border-navy-700 p-3">'+title+'<div class="overflow-x-auto"><table class="w-full min-w-[300px] text-xs">'+cols+'<tbody>'+lines+'</tbody></table></div></div>';
  }).join('');
- el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าแยกระบบรายเดือน · BMS','Monthly electricity by system · BMS')+' (kWh)</h2><p class="mb-2 text-xs text-energy-slate">'+tr('เทียบช่วงวันเดียวกันของเดือนก่อน ไม่บวกเข้ากับยอด Grid หรือ Solar · แถว 00:00 นับเป็นวันก่อน','Compared with the same days last month. Separate from Grid and Solar totals. The midnight reading is assigned to the previous day.')+'</p>'+(mo==='2026-12'?'<p class="mb-2 text-xs text-energy-slate">'+tr('Water: ยังไม่มีฐานเดือน พ.ย. ครบช่วงเทียบ จึงไม่แสดงผลต่าง','Water: November data for the matching period is not available.')+'</p>':'')+'<div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-2">'+parts+'</div>';
+ el.innerHTML='<h2 id="ay1-bms-monthly-title" class="text-sm font-bold text-white">'+tr('ไฟฟ้าแยกระบบรายเดือน · BMS','Monthly electricity by system · BMS')+' (kWh)</h2><p class="mb-2 text-xs text-energy-slate">'+tr('เทียบช่วงวันเดียวกันของเดือนก่อน ไม่บวกเข้ากับยอด Grid หรือ Solar · AY1 นับแถวปิดวัน 00:00 เป็นวันก่อน · RX2/RX3 ใช้ AY2_Daily (AHU ไม่รวม Exhaust/Ventilation)','Compared with matching dates last month when available. Separate from Grid and Solar totals. AY1 midnight close is assigned to the previous day. RX2/RX3 use AY2_Daily; AHU excludes exhaust/ventilation.')+'</p>'+(mo==='2026-12'?'<p class="mb-2 text-xs text-energy-slate">'+tr('Water: ยังไม่มีฐานเดือน พ.ย. ครบช่วงเทียบ จึงไม่แสดงผลต่าง','Water: November data for the matching period is not available.')+'</p>':'')+'<div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-2">'+parts+'</div>';
  if(state.drawerOpen)drawer.style.maxHeight=Math.max(900,drawer.scrollHeight+32)+'px';
 }
 renderAll=function(){if(!raw)return;prepare();renderHeaderAndControls();renderExecutiveSummary();renderCharts();renderAiPanel();renderAy1BmsMonthly()};
