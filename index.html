@@ -1239,9 +1239,9 @@ html,body{background:#0b1423;color:#e8eef5}
             </div>
           </div>
           <p class="text-[10.5px] text-energy-slate">${data.some(p=>Number.isFinite(p.tempWetC))
-            ?(/^2026-12/.test(anchor)
-              ?tr('1–21 ธ.ค. · ค่าเฉลี่ยรายวันจากรายงาน BMS Wet-temp ครบ 24 ค่ารายชั่วโมงต่อวัน · วันที่ไม่ครบเว้นว่าง','Dec 1–21 · Daily BMS Wet-temp averages from 24 hourly readings per day · Incomplete dates left blank')
-              :tr('ค่าเฉลี่ยตามวันเวลาไทย · 30 พ.ย. เป็นค่าประมาณจากกราฟ OUTSIDE_TEMP','Daily averages by Thailand calendar day · Nov 30 is estimated from the OUTSIDE_TEMP trend'))
+            ?(/^2026-11/.test(anchor)
+              ?tr('ค่าเฉลี่ยตามวันเวลาไทย · 30 พ.ย. เป็นค่าประมาณจากกราฟ OUTSIDE_TEMP','Daily averages by Thailand calendar day · Nov 30 is estimated from the OUTSIDE_TEMP trend')
+              :tr('ค่าเฉลี่ยรายวัน BMS Wet-temp #35 · 24 ค่ารายชั่วโมงต่อวัน · วันที่ไม่ครบเว้นว่าง · ล่าสุดในช่วง: ','Daily BMS Wet-temp #35 averages · 24 hourly readings per day · Incomplete dates left blank · Latest in period: ')+(data.filter(p=>Number.isFinite(p.tempC)&&Number.isFinite(p.tempWetC)).at(-1)?.iso??'—'))
             :tr('ยังไม่มีข้อมูล Temp จาก BMS ในเดือนนี้','No BMS temperature data for this month')}</p>
         </section>
       ` : renderSingleBandRow(
@@ -1681,7 +1681,7 @@ function prepare(){
  points=keys.map((key,i)=>{let r={id:key,label:state.granularity==='Day'?key.slice(-2)+':00':key,shortTick:state.granularity==='Day'?key.slice(-2):state.granularity==='Year'?key.slice(5,7):key.slice(-2),iso:key,timestamp:key,isFuture:false,anomaly:false,tempC:value(key,'SHARED','ambient_avg_c'),tempBase:value(key,'SHARED','ambient_avg_c','baseline'),chillerKW:sum(key,'chiller_kw'),chillerBase:null,compAirKW:sum(key,'air_kw'),compAirBase:null,goodPass:sum(key,'good_pass_pcs'),goodPassBase:null,solarAY1:['ALL','AY1'].includes(state.scope)?value(key,'AY1','solar_kwh'):null,solarBase:null,machineKwh:sum(key,'machine_kwh')};
  for(let [p,k] of [['AY1','ay1'],['RX2','rx2'],['RX3','rx3']]){let v=value(key,p,'grid_kwh'),b=value(key,p,'grid_kwh','baseline');r[k+'Grid']=v==null?null:v/1000;r[k+'Base']=b==null?null:b/1000}
  if(bmsOutdoorVisible()){
-   const wx=bmsOutdoorAY1[key];
+   const wx=weatherFeed?.get(key)??bmsOutdoorAY1[key];
    r.tempC=wx?.[0]??null;r.tempWetC=wx?.[1]??null;r.tempBase=null;
  }
  if(bmsDailyVisible()){const b=bmsDay(state.scope,key), fallback=state.scope==='ALL'?bmsDay('AY1',key):null;r.bmsFromMonthly=Boolean(b?.monthly);r.partialBmsChiller=(Number.isFinite(b?.chiller)?null:fallback?.chiller)??null;r.partialBmsAhu=(Number.isFinite(b?.ahu)?null:fallback?.ahu)??null;r.partialBmsAir=(Number.isFinite(b?.air_comp)?null:fallback?.air_comp)??null;r.partialBmsMachine=(b?.monthly?b.production:Number.isFinite(b?.production)?null:fallback?.production)??null;r.partialBmsWater=(Number.isFinite(b?.water)?null:fallback?.water)??null;r.ay1ChillerKwh=b?.chiller??null;r.ay1AirKwh=b?.air_comp??null;r.ay1AhuKwh=b?.ahu??null;r.bmsWaterKwh=b?.water??null;r.ay1MachineKwh=(b?.monthly?null:b?.production)??null;r.ay1GoodPass=raw.SERIES.find(x=>x.scope===state.scope&&x.grain==='day'&&x.metric_id==='good_pass_pcs'&&x.asset_id==='SITE'&&x.quality==='complete'&&String(x.bucket_start).slice(0,10)===key)?.actual??r.goodPass??null;}
@@ -1744,7 +1744,7 @@ const bmsAhuDailyAY1={"2026-11-01":4695.89,"2026-11-02":4901.81,"2026-11-03":476
 const bmsOutdoorMidnightAY1={"2026-11-01":[85.6,26.9],"2026-11-02":[83.6,24.8],"2026-11-03":[84.5,26.1],"2026-11-04":[85.4,26.7],"2026-11-05":[81.7,26.1],"2026-11-06":[84.2,26.2],"2026-11-07":[84.5,26.3],"2026-11-08":[79.4,24.3],"2026-11-09":[84.3,26.6],"2026-11-10":[85.6,25.6],"2026-11-11":[81.6,21.7],"2026-11-12":[79.6,22.8],"2026-11-13":[81.8,24.4],"2026-11-14":[84.3,25.6],"2026-11-15":[83.5,26.5],"2026-11-16":[86,27],"2026-11-17":[86.2,27.1],"2026-11-18":[85.7,26.9],"2026-11-19":[88.2,27.1],"2026-11-20":[88.1,26],"2026-11-21":[86.4,25.2],"2026-11-22":[84.8,24],"2026-11-23":[85.5,24.5],"2026-11-24":[87.3,25.9],"2026-11-25":[87.2,24.9],"2026-11-26":[85.2,25.1],"2026-11-27":[84.4,24.2],"2026-11-28":[86.3,25.3],"2026-11-29":[84.9,22.4],"2026-11-30":[83.7,22.6]};
 // BMS OUTSIDE_TEMP, °C: Nov 1–29 uses a 5-minute export; Nov 30 is estimated from the rendered trend; Dec 1–21 uses 24 hourly BMS Wet-temp readings per day. Never fill missing days.
 const bmsOutdoorAY1={"2026-11-01":[32.0621,26.2987],"2026-11-02":[31.2795,26.5115],"2026-11-03":[31.5096,26.9997],"2026-11-04":[30.727,26.6232],"2026-11-05":[30.9367,26.596],"2026-11-06":[30.2338,26.2633],"2026-11-07":[29.1082,25.9949],"2026-11-08":[29.3544,25.7777],"2026-11-09":[30.4248,25.9134],"2026-11-10":[30.0901,23.081],"2026-11-11":[28.2205,21.8304],"2026-11-12":[29.359,23.7058],"2026-11-13":[29.6933,24.7025],"2026-11-14":[31.0035,25.9567],"2026-11-15":[31.2743,26.8124],"2026-11-16":[31.8677,27.1971],"2026-11-17":[31.3247,27.3117],"2026-11-18":[32.543,27.224],"2026-11-19":[32.7444,26.5845],"2026-11-20":[32.2919,25.7345],"2026-11-21":[30.9983,24.4849],"2026-11-22":[31.2994,24.3625],"2026-11-23":[31.9246,25.267],"2026-11-24":[32.2843,25.5391],"2026-11-25":[31.7724,25.3245],"2026-11-26":[31.0978,24.3978],"2026-11-27":[31.4427,24.7065],"2026-11-28":[31.2398,23.8686],"2026-11-29":[29.8142,22.2348],"2026-11-30":[28.9,23.5],"2026-12-01":[30.55,24.983],"2026-12-02":[31.35,25.892],"2026-12-03":[31.863,25.525],"2026-12-04":[31.542,25.392],"2026-12-05":[32.283,25.762],"2026-12-06":[32.058,26.525],"2026-12-07":[32.208,26.775],"2026-12-08":[32.833,26.617],"2026-12-09":[33.146,26.65],"2026-12-10":[31.592,26.737],"2026-12-11":[32.079,27.483],"2026-12-12":[32.442,26.892],"2026-12-13":[33.004,26.679],"2026-12-14":[33.454,27.071],"2026-12-15":[32.162,27.275],"2026-12-16":[32.3,26.95],"2026-12-17":[32.604,26.388],"2026-12-18":[31.862,26.908],"2026-12-19":[31.896,26.858],"2026-12-20":[31.325,25.408],"2026-12-21":[28.071,20.596]};
-const bmsOutdoorVisible=()=>state.granularity==='Month' && /^2026-(11|12)/.test(anchor);
+const bmsOutdoorVisible=()=>['Month','7 Days'].includes(state.granularity);
 const bmsDailyVisible=()=>state.granularity==='Month';
 const bmsScopeLabel=()=>state.scope==='ALL'?tr('รวม 3 โรงงาน · เฉพาะวันที่ครบ','All 3 plants · common dates only'):state.scope;
 const bmsMonthly = {"AY1":{"2026-11":{"days":30,"chiller":917865.24,"compressed_air":204714.5,"ahu":142579.96,"water_system":63503.62,"production_machine":2116313.13},"2026-12":{"days":17,"chiller":572571.17,"compressed_air":129937.06,"ahu":87040.94,"water_system":39954.7,"production_machine":1218426.91}}};
@@ -1976,6 +1976,7 @@ async function loadLive() {
   if (busy) return;
   refreshAy1BmsFeed();
   refreshAy2();
+  refreshWeather();
   busy = true;
   by('live-status').textContent = tr('กำลังโหลดข้อมูล…', 'Loading data…');
   const controller = new AbortController();
@@ -2089,6 +2090,29 @@ function refreshAy2(){
  ay2Busy=true;ay2At=Date.now();
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5500);
  Promise.allSettled([fetchDataset('./bms-ay2.json',ctl.signal).then(d=>{ay2Feed=parseAy2(d)}),fetchDataset('./bms-ay2-monthly.json',ctl.signal).then(d=>{ay2Monthly=parseAy2(d,true)})]).then(()=>{if(raw)dashboardRender()}).finally(()=>{clearTimeout(timer);ay2Busy=false});
+}
+
+let weatherFeed=null, weatherAt=0, weatherBusy=false;
+function readWeather(doc){
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  if(doc?.schema!==1||doc.plant!=='AY1'||doc.source!=='BMS Wet-temp #35'||doc.units!=='C'||doc.timezone!=='Asia/Bangkok'||!Array.isArray(doc.daily)||!doc.daily.length)throw Error('Invalid weather schema');
+  const rows=new Map();let previous='';
+  for(const x of doc.daily){
+    const d=x?.date,a=x?.ambient,w=x?.wet_bulb;
+    if(typeof d!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d||d>=today||d<=previous||x.hours!==24||!Number.isFinite(a)||!Number.isFinite(w)||a<-10||a>65||w<-10||w>65||w>a+0.5)throw Error('Invalid weather day');
+    rows.set(d,[a,w]);previous=d;
+  }
+  if(previous!==doc.complete_through)throw Error('Invalid weather cutoff');
+  return rows;
+}
+function refreshWeather(){
+  if(weatherBusy||Date.now()-weatherAt<60000)return;
+  weatherBusy=true;weatherAt=Date.now();
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5500);
+  fetchDataset('./bms-ay1-weather.json',ctl.signal).then(readWeather).then(rows=>{
+    if(weatherFeed&&[...weatherFeed.keys()].some(d=>!rows.has(d)))throw Error('Weather history regression');
+    weatherFeed=rows;if(raw)dashboardRender();
+  }).catch(error=>console.warn('Weather feed unavailable; retaining validated history',error)).finally(()=>{clearTimeout(timer);weatherBusy=false});
 }
 
 async function fetchDataset(path, signal) {
