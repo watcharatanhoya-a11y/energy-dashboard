@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "plant": "AY1",
+  "source": "BMS Wet-temp #35",
+  "units": "C",
+  "timezone": "Asia/Bangkok",
+  "complete_through": "2026-12-23",
+  "daily": [
+    {
+      "date": "2026-12-01",
+      "ambient": 30.55,
+      "wet_bulb": 24.983,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-02",
+      "ambient": 31.35,
+      "wet_bulb": 25.892,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-03",
+      "ambient": 31.863,
+      "wet_bulb": 25.525,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-04",
+      "ambient": 31.542,
+      "wet_bulb": 25.392,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-05",
+      "ambient": 32.283,
+      "wet_bulb": 25.762,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-06",
+      "ambient": 32.058,
+      "wet_bulb": 26.525,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-07",
+      "ambient": 32.208,
+      "wet_bulb": 26.775,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-08",
+      "ambient": 32.833,
+      "wet_bulb": 26.617,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-09",
+      "ambient": 33.146,
+      "wet_bulb": 26.65,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-10",
+      "ambient": 31.592,
+      "wet_bulb": 26.737,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-11",
+      "ambient": 32.079,
+      "wet_bulb": 27.483,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-12",
+      "ambient": 32.442,
+      "wet_bulb": 26.892,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-13",
+      "ambient": 33.004,
+      "wet_bulb": 26.679,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-14",
+      "ambient": 33.454,
+      "wet_bulb": 27.071,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-15",
+      "ambient": 32.162,
+      "wet_bulb": 27.275,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-16",
+      "ambient": 32.3,
+      "wet_bulb": 26.95,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-17",
+      "ambient": 32.604,
+      "wet_bulb": 26.388,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-18",
+      "ambient": 31.862,
+      "wet_bulb": 26.908,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-19",
+      "ambient": 31.896,
+      "wet_bulb": 26.858,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-20",
+      "ambient": 31.325,
+      "wet_bulb": 25.408,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-21",
+      "ambient": 28.071,
+      "wet_bulb": 20.596,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-22",
+      "ambient": 28.438,
+      "wet_bulb": 20.833,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-23",
+      "ambient": 29.496,
+      "wet_bulb": 22.908,
+      "hours": 24
+    }
+  ]
+}
