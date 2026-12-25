@@ -62914,11 +62914,11 @@
         "scope": "AY1",
         "asset_id": "SITE",
         "metric_id": "solar_kwh",
-        "actual": 930,
+        "actual": 10300,
         "baseline": null,
         "delta": null,
         "delta_pct": null,
-        "quality": "partial",
+        "quality": "complete",
         "source_id": "SolarEdge daily export"
       },
       {
@@ -66868,6 +66868,20 @@
         "delta_pct": null,
         "quality": "complete",
         "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-25T00:00:00+07:00",
+        "bucket_end": "2026-12-26T00:00:00+07:00",
+        "grain": "day",
+        "scope": "AY1",
+        "asset_id": "SITE",
+        "metric_id": "solar_kwh",
+        "actual": 870,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "partial",
+        "source_id": "SolarEdge daily export"
       }
     ],
     "MONTH": [
