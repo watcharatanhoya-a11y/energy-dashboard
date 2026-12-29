@@ -5,7 +5,7 @@
   "units": "kWh",
   "timezone": "Asia/Bangkok",
   "month": "2026-12",
-  "complete_through": "2026-12-27",
+  "complete_through": "2026-12-28",
   "daily": [
     {
       "date": "2026-12-01",
@@ -222,6 +222,14 @@
       "air_comp": 11777.83,
       "water": 3121.05,
       "production": 73982.93
+    },
+    {
+      "date": "2026-12-28",
+      "chiller": 14049.04,
+      "ahu": 7291.72,
+      "air_comp": 11758.25,
+      "water": 3707.54,
+      "production": 74399.08
     }
   ]
 }
