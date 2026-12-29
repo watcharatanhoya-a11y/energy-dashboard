@@ -74792,6 +74792,62 @@
         "delta_pct": null,
         "quality": "complete",
         "source_id": "SolarEdge 15-minute export"
+      },
+      {
+        "bucket_start": "2026-12-28T00:00:00+07:00",
+        "bucket_end": "2026-12-29T00:00:00+07:00",
+        "grain": "day",
+        "scope": "AY1",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 37481,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-28T00:00:00+07:00",
+        "bucket_end": "2026-12-29T00:00:00+07:00",
+        "grain": "day",
+        "scope": "RX2",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 10277,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-28T00:00:00+07:00",
+        "bucket_end": "2026-12-29T00:00:00+07:00",
+        "grain": "day",
+        "scope": "RX3",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 18592,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
+      },
+      {
+        "bucket_start": "2026-12-28T00:00:00+07:00",
+        "bucket_end": "2026-12-29T00:00:00+07:00",
+        "grain": "day",
+        "scope": "ALL",
+        "asset_id": "SITE",
+        "metric_id": "good_pass_pcs",
+        "actual": 66350,
+        "baseline": null,
+        "delta": null,
+        "delta_pct": null,
+        "quality": "complete",
+        "source_id": "GOOD PASS / FACTORY"
       }
     ],
     "MONTH": [
