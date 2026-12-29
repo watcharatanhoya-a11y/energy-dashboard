@@ -4,7 +4,7 @@
   "source": "BMS Wet-temp #35",
   "units": "C",
   "timezone": "Asia/Bangkok",
-  "complete_through": "2026-12-27",
+  "complete_through": "2026-12-28",
   "daily": [
     {
       "date": "2026-12-01",
@@ -160,6 +160,12 @@
       "date": "2026-12-27",
       "ambient": 26.917,
       "wet_bulb": 18.458,
+      "hours": 24
+    },
+    {
+      "date": "2026-12-28",
+      "ambient": 26.012,
+      "wet_bulb": 18.05,
       "hours": 24
     }
   ]
