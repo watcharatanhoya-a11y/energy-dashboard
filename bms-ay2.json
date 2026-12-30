@@ -69,6 +69,22 @@
           "air_comp": 14830.3,
           "water": 771.1,
           "production": 39115.95
+        },
+        {
+          "date": "2026-12-28",
+          "chiller": 7597,
+          "ahu": 6360.25,
+          "air_comp": 13142.86,
+          "water": 598.6,
+          "production": 36861.14
+        },
+        {
+          "date": "2026-12-29",
+          "chiller": 8626,
+          "ahu": 6537.75,
+          "air_comp": 14065.6,
+          "water": 668.04,
+          "production": 38329.4
         }
       ]
     },
@@ -137,6 +153,22 @@
           "air_comp": 10656.35,
           "water": 765.94,
           "production": 26278.33
+        },
+        {
+          "date": "2026-12-28",
+          "chiller": 6366,
+          "ahu": 7652.3,
+          "air_comp": 10096.13,
+          "water": 763.7,
+          "production": 25769.11
+        },
+        {
+          "date": "2026-12-29",
+          "chiller": 7094,
+          "ahu": 7769.29,
+          "air_comp": 10199.12,
+          "water": 769.4,
+          "production": 25828.16
         }
       ]
     }
