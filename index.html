@@ -1764,13 +1764,20 @@ function renderAy1BmsMonthly(){
  const parts=(state.scope==='ALL'?['ALL',...bmsPlants]:[state.scope]).map(plant=>{
    const base=bmsMonthly[plant]?.[mo], basePrior=bmsMatchedPrior[plant]?.[mo];
    let cur=base, prev=basePrior;
-   if (plant==='AY1' && mo==='2026-12' && ay1Feed?.size >= (base?.days ?? 0)) {
-     const sum=key=>Array.from(ay1Feed.values()).reduce((acc,row)=>acc+row[key],0);
-     cur={days:ay1Feed.size,...Object.fromEntries(fields.map(([,key])=>[key,sum(key)]))};
-     if (basePrior?.days !== cur.days) {
-       const priorDates=Array.from({length:cur.days},(_,i)=>previous+'-'+String(i+1).padStart(2,'0'));
-       const sumPrior=values=>values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;
-       prev={days:cur.days,chiller:sumPrior(priorDates.map(d=>bmsDailyAY1[d]?.[0])),compressed_air:sumPrior(priorDates.map(d=>bmsDailyAY1[d]?.[1])),ahu:sumPrior(priorDates.map(d=>bmsAhuDailyAY1[d])),production_machine:sumPrior(priorDates.map(d=>bmsMachineDailyAY1[d])),water_system:null};
+   if (plant==='AY1') {
+     const dates=[...(ay1Feed?.keys()??[])].filter(d=>d.startsWith(mo+'-')).sort();
+     if (dates.length && dates.length >= (base?.days ?? 0)) {
+       const sum=(values)=>values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;
+       cur={days:dates.length,...Object.fromEntries(fields.map(([,key])=>[key,sum(dates.map(d=>ay1Feed.get(d)?.[key]))]))};
+       if (basePrior?.days !== cur.days) {
+         const priorDates=dates.map(d=>previous+d.slice(7));
+         const readPrior=(d,key)=>{
+           const v=ay1Feed?.get(d)?.[key];
+           if(Number.isFinite(v))return v;
+           return {chiller:bmsDailyAY1[d]?.[0],compressed_air:bmsDailyAY1[d]?.[1],ahu:bmsAhuDailyAY1[d],production_machine:bmsMachineDailyAY1[d]}[key];
+         };
+         prev={days:cur.days,...Object.fromEntries(fields.map(([,key])=>[key,sum(priorDates.map(d=>readPrior(d,key)))]))};
+       }
      }
    }
    if(plant!=='AY1'){
@@ -2024,13 +2031,18 @@ function activeSelection(manifest) {
 }
 let ay1Feed = null, ay1FeedCheckedAt = 0, ay1FeedPending = null;
 function readAy1BmsFeed(doc) {
-  if (doc?.schema !== 1 || doc.plant !== 'AY1' || doc.source !== 'BMS' || doc.units !== 'kWh' || doc.timezone !== 'Asia/Bangkok' || doc.month !== '2026-12' || !Array.isArray(doc.daily) || doc.daily.length < 17 || doc.daily.length > 31) throw new Error('Invalid AY1 BMS feed');
+  if (doc?.schema !== 1 || doc.plant !== 'AY1' || doc.source !== 'BMS' || doc.units !== 'kWh' || doc.timezone !== 'Asia/Bangkok' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(doc.month) || !Array.isArray(doc.daily) || !doc.daily.length || doc.daily.length > 3660) throw new Error('Invalid AY1 BMS feed');
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const rows = new Map();
+  let previous='', month='', day=0;
   for (const item of doc.daily) {
     const {date} = item ?? {};
     if (typeof date !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-        new Date(date).toISOString().slice(0,10) !== date || date >= today || rows.has(date) || date !== doc.month+'-'+String(rows.size+1).padStart(2,'0')) throw new Error('Invalid AY1 BMS date');
+        new Date(date).toISOString().slice(0,10) !== date || date >= today || date <= previous || rows.has(date)) throw new Error('Invalid AY1 BMS date');
+    const period=date.slice(0,7);
+    if (period!==month) {month=period;day=0;}
+    if (date!==month+'-'+String(++day).padStart(2,'0')) throw new Error('Invalid AY1 BMS date');
+    previous=date;
     const clean = {};
     for (const [key, source] of Object.entries({chiller:'chiller',compressed_air:'air_comp',ahu:'ahu',water_system:'water',production_machine:'production'})) {
       const value = item[source];
@@ -2039,7 +2051,7 @@ function readAy1BmsFeed(doc) {
     }
     rows.set(date, clean);
   }
-  if ([...rows.keys()].at(-1) !== doc.complete_through) throw new Error('Invalid AY1 BMS cutoff');
+  if (previous !== doc.complete_through || previous.slice(0,7)!==doc.month) throw new Error('Invalid AY1 BMS cutoff');
   return rows;
 }
 function refreshAy1BmsFeed(){
@@ -2048,6 +2060,7 @@ function refreshAy1BmsFeed(){
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 5500);
   ay1FeedPending = fetchDataset('./bms-ay1.json', ctl.signal).then(readAy1BmsFeed).then(rows=>{
+    if (ay1Feed && [...ay1Feed.keys()].some(date=>!rows.has(date))) throw new Error('AY1 BMS history regression');
     ay1Feed = rows;
     if (raw) dashboardRender();
   }).catch(error=>{
