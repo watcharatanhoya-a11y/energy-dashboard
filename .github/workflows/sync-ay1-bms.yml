@@ -43,7 +43,57 @@ jobs:
 
           fields = ("chiller", "ahu", "air_comp", "water", "production")
           fixed = {"schema": 1, "plant": "AY1", "source": "BMS", "units": "kWh",
-                   "timezone": "Asia/Bangkok", "month": "2026-12"}
+                   "timezone": "Asia/Bangkok"}
+
+          def validated_rows(doc, today, monthly=False):
+              if any(doc.get(key) != value for key, value in fixed.items()) or type(doc.get("schema")) is not int:
+                  raise ValueError("Invalid feed metadata")
+              supplied_rows = doc.get("daily")
+              if not isinstance(supplied_rows, list) or not 1 <= len(supplied_rows) <= (31 if monthly else 3660):
+                  raise ValueError("Invalid aggregate row count")
+              rows = []
+              previous = None
+              period = None
+              day = 0
+              for supplied in supplied_rows:
+                  if not isinstance(supplied, dict) or not isinstance(supplied.get("date"), str):
+                      raise ValueError("Invalid daily row")
+                  date = dt.date.fromisoformat(supplied["date"])
+                  if supplied["date"] != date.isoformat() or date >= today or (previous and date <= previous):
+                      raise ValueError("Duplicate, unsorted or unclosed Bangkok day")
+                  this_period = date.strftime("%Y-%m")
+                  if this_period != period:
+                      period = this_period
+                      day = 0
+                  day += 1
+                  if date.day != day or (monthly and period != doc.get("month")):
+                      raise ValueError("Gap or wrong month in daily aggregates")
+                  row = {"date": date.isoformat()}
+                  for key in fields:
+                      v = supplied.get(key)
+                      if type(v) not in (int, float) or not math.isfinite(v) or v < 0:
+                          raise ValueError("Invalid daily kWh")
+                      row[key] = v
+                  rows.append(row)
+                  previous = date
+              if doc.get("complete_through") != rows[-1]["date"] or doc.get("month") != period:
+                  raise ValueError("Cutoff or month does not match the final row")
+              return rows
+
+          def merge_month(existing, supplied, today):
+              history = validated_rows(existing, today)
+              incoming = validated_rows(supplied, today, monthly=True)
+              month = supplied["month"]
+              old_month = [r for r in history if r["date"].startswith(month + "-")]
+              if len(incoming) < len(old_month):
+                  raise ValueError("Refusing to regress the monthly cutoff")
+              retained = [r for r in history if not r["date"].startswith(month + "-")]
+              rows = sorted(retained + incoming, key=lambda r: r["date"])
+              through = rows[-1]["date"]
+              payload = {**fixed, "month": through[:7], "complete_through": through, "daily": rows}
+              validated_rows(payload, today)
+              return payload
+
           file_id = os.environ["BMS_AGGREGATE_FEED_ID"]
           req = Request(f"https://drive.google.com/uc?export=download&id={file_id}",
                         headers={"User-Agent": "Energy Dashboard AY1 BMS publisher"})
@@ -52,31 +102,10 @@ jobs:
           if len(raw) > 100000:
               raise ValueError("Feed exceeds size limit")
           doc = json.loads(raw.decode("utf-8-sig"))
-          if any(doc.get(key) != value for key, value in fixed.items()) or type(doc.get("schema")) is not int:
-              raise ValueError("Invalid feed metadata")
-          if not isinstance(doc.get("daily"), list) or not 20 <= len(doc["daily"]) <= 31:
-              raise ValueError("Feed is not a complete December aggregate")
-          today = dt.datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
-          rows = []
-          for day, supplied in enumerate(doc["daily"], start=1):
-              date = f"2026-12-{day:02d}"
-              if not isinstance(supplied, dict) or supplied.get("date") != date or date >= today:
-                  raise ValueError("Gap, duplicate, or unclosed Bangkok day")
-              row = {"date": date}
-              for key in fields:
-                  v = supplied.get(key)
-                  if type(v) not in (int, float) or not math.isfinite(v) or v < 0:
-                      raise ValueError("Invalid daily kWh")
-                  row[key] = v
-              rows.append(row)
-          through = rows[-1]["date"]
-          if doc.get("complete_through") != through:
-              raise ValueError("Cutoff does not match the final row")
+          today = dt.datetime.now(ZoneInfo("Asia/Bangkok")).date()
           dest = Path("bms-ay1.json")
           existing = json.loads(dest.read_text(encoding="utf-8"))
-          if through < existing["complete_through"]:
-              raise ValueError("Refusing to regress the cutoff")
-          payload = {**fixed, "complete_through": through, "daily": rows}
+          payload = merge_month(existing, doc, today)
           if payload != existing:
               dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                               encoding="utf-8")
