@@ -93,6 +93,14 @@
           "air_comp": 14523.6,
           "water": 751.53,
           "production": 38305.49
+        },
+        {
+          "date": "2027-01-01",
+          "chiller": 11396,
+          "ahu": 6732.75,
+          "air_comp": 14127.53,
+          "water": 701.87,
+          "production": 37264.39
         }
       ]
     },
@@ -185,6 +193,14 @@
           "air_comp": 10506.49,
           "water": 738.99,
           "production": 26626.61
+        },
+        {
+          "date": "2027-01-01",
+          "chiller": 9259,
+          "ahu": 7852.33,
+          "air_comp": 10454.01,
+          "water": 766.12,
+          "production": 25731.44
         }
       ]
     }
